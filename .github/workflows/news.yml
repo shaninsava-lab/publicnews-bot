@@ -1,4 +1,4 @@
-name: Public News Bot
+name: World News V3
 
 on:
   schedule:
@@ -15,189 +15,154 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
-
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-
       - name: Install
-        run: pip install feedparser requests beautifulsoup4
+        run: pip install feedparser requests beautifulsoup4 pillow
 
       - name: Publish news
         env:
           BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: |
           python - <<'PY'
-          import feedparser
-          import requests
-          import os
-          import json
-          import time
-          import html
-          import hashlib
-          import calendar
+          import os, io, json, time, html
+          import hashlib, calendar, textwrap
+          import requests, feedparser
           from pathlib import Path
           from bs4 import BeautifulSoup
+          from PIL import Image, ImageDraw, ImageFont
 
           token = os.environ["BOT_TOKEN"]
-          channel = "@publicnewsworl"
           api = f"https://api.telegram.org/bot{token}/"
+          channel = "@publicnewsworl"
           state = Path("published.json")
-
           seen = json.loads(state.read_text()) if state.exists() else []
 
           feeds = [
-              ("🌍 Мир", "Мир", "https://lenta.ru/rss/news"),
-              ("💰 Экономика", "Экономика", "https://www.interfax.ru/rss.asp"),
-              ("💻 Технологии", "Технологии", "https://www.ixbt.com/export/news.rss"),
-              ("⚽ Спорт", "Спорт", "https://www.sports.ru/rss/all_news.xml"),
-              ("🔬 Наука", "Наука", "https://nplus1.ru/rss")
+              ("Новости", "https://lenta.ru/rss/news"),
+              ("Новости", "https://www.interfax.ru/rss.asp"),
+              ("Технологии", "https://www.ixbt.com/export/news.rss"),
+              ("Спорт", "https://www.sports.ru/rss/all_news.xml"),
+              ("Наука", "https://nplus1.ru/rss")
           ]
 
-          # Add feed URLs here only when image reuse is permitted.
-          photo_allowed = set()
-
           def clean(value):
-              return BeautifulSoup(
-                  value or "", "html.parser"
-              ).get_text(" ", strip=True)
+              return BeautifulSoup(value or "", "html.parser").get_text(" ", strip=True)
 
-          def get_photo(item):
-              for media in item.get("media_content", []):
-                  url = media.get("url", "")
-                  if url.startswith("https://"):
-                      if media.get("medium") == "image" or media.get("type", "").startswith("image/"):
-                          return url
+          def category(title, default):
+              groups = {
+                  "ШоуБизнес": ["певец", "певица", "артист", "актёр", "актер", "концерт"],
+                  "Экономика": ["рубль", "доллар", "банк", "нефть", "инфляц"],
+                  "Происшествия": ["пожар", "авария", "дтп", "землетряс"],
+                  "Политика": ["президент", "министр", "санкци", "выборы"],
+                  "Спорт": ["футбол", "хоккей", "теннис", "чемпионат"]
+              }
+              for name, words in groups.items():
+                  if any(w in title.lower() for w in words):
+                      return name
+              return default
 
-              for media in item.get("media_thumbnail", []):
-                  url = media.get("url", "")
-                  if url.startswith("https://"):
-                      return url
-
-              for media in item.get("enclosures", []):
-                  if media.get("type", "").startswith("image/"):
-                      url = media.get("href", "")
-                      if url.startswith("https://"):
-                          return url
-              return None
-
-          def send(method, data):
-              try:
-                  response = requests.post(
-                      api + method,
-                      json=data,
-                      timeout=20
-                  )
-                  return response.ok and response.json().get("ok", False)
-              except Exception:
-                  return False
+          def picture(title, cat):
+              im = Image.new("RGB", (1280, 720), "#101e42")
+              draw = ImageDraw.Draw(im)
+              path = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+              large = ImageFont.truetype(path, 65)
+              medium = ImageFont.truetype(path, 42)
+              small = ImageFont.truetype(path, 28)
+              draw.rectangle((0, 0, 1280, 115), fill="#c51630")
+              draw.text((50, 18), "WORLD NEWS", font=large, fill="white")
+              draw.text((50, 145), cat.upper(), font=small, fill="#7dcaff")
+              y = 215
+              for line in textwrap.wrap(title, width=35)[:7]:
+                  draw.text((50, y), line, font=medium, fill="white")
+                  y += 55
+              draw.rectangle((0, 625, 1280, 720), fill="#09152d")
+              draw.text((50, 650), "@publicnewsworl", font=small, fill="white")
+              draw.text((750, 650), "НОВОСТНАЯ КАРТОЧКА", font=small, fill="white")
+              buffer = io.BytesIO()
+              im.save(buffer, format="JPEG", quality=94)
+              buffer.seek(0)
+              return buffer
 
           news = []
 
-          for category, tag, url in feeds:
+          for default, url in feeds:
               try:
                   response = requests.get(url, timeout=12)
                   response.raise_for_status()
                   feed = feedparser.parse(response.content)
-
-                  for item in feed.entries[:20]:
+                  for item in feed.entries[:25]:
                       title = clean(item.get("title"))
                       link = item.get("link", "")
                       date = item.get("published_parsed")
-
-                      if not title or not link.startswith(("https://", "http://")) or not date:
+                      if not title or not date:
                           continue
-
+                      if not link.startswith(("https://", "http://")):
+                          continue
                       stamp = calendar.timegm(date)
-
-                      if not 0 <= time.time()-stamp < 10800:
+                      if not 0 <= time.time()-stamp < 21600:
                           continue
-
-                      key = hashlib.sha256(
-                          title.lower().encode()
-                      ).hexdigest()
-
+                      key = hashlib.sha256(title.lower().encode()).hexdigest()
                       if key in seen:
                           continue
-
-                      description = clean(item.get("summary", ""))
-
-                      if description == title:
-                          description = ""
-
-                      description = description[:650]
-                      photo = get_photo(item) if url in photo_allowed else None
-
-                      news.append({
-                          "stamp": stamp,
-                          "key": key,
-                          "category": category,
-                          "tag": tag,
-                          "title": title[:250],
-                          "description": description,
-                          "link": link,
-                          "photo": photo
-                      })
-
+                      desc = clean(item.get("summary", ""))
+                      if desc.startswith(title):
+                          desc = desc[len(title):].strip(" .:-")
+                      if len(desc) < 120:
+                          continue
+                      words = desc.split()
+                      excerpt = " ".join(words[:25])
+                      if len(words) > 25:
+                          excerpt += "…"
+                      cat = category(title, default)
+                      news.append((stamp, key, title, excerpt, link, cat))
               except Exception:
-                  print("Feed unavailable:", category)
+                  print("Feed unavailable:", default)
 
           if not news:
-              print("No fresh news")
+              print("No suitable detailed news")
               raise SystemExit(0)
 
-          item = max(news, key=lambda x: x["stamp"])
+          stamp, key, title, desc, link, cat = max(news)
 
-          text = (
-              f"<b>{html.escape(item['category'])}</b>\n\n"
-              f"<b>{html.escape(item['title'])}</b>\n\n"
+          caption = (
+              f"<b>📰 {html.escape(cat)}</b>\n\n"
+              f"<b>{html.escape(title[:220])}</b>\n\n"
+              f"Из сообщения источника:\n"
+              f"{html.escape(desc[:500])}\n\n"
+              f'🔗 <a href="{html.escape(link, quote=True)}">Читать полностью</a>\n\n'
+              f"#{cat} #Новости\n"
+              "<b>WORLD NEWS</b>"
           )
 
-          if item["description"]:
-              text += html.escape(item["description"]) + "\n\n"
+          try:
+              result = requests.post(
+                  api + "sendPhoto",
+                  data={
+                      "chat_id": channel,
+                      "caption": caption,
+                      "parse_mode": "HTML"
+                  },
+                  files={
+                      "photo": ("news.jpg", picture(title, cat), "image/jpeg")
+                  },
+                  timeout=30
+              )
+          except requests.RequestException:
+              raise SystemExit("Telegram connection failed")
 
-          link = html.escape(item["link"], quote=True)
+          if not result.ok:
+              raise SystemExit("Telegram error: " + str(result.status_code))
 
-          text += (
-              f'🔗 <a href="{link}">Подробнее в источнике</a>\n\n'
-              f"#{item['tag']} #Новости\n\n"
-              "<b>PUBLIC NEWS WORLD</b>"
-          )
-
-          success = False
-
-          if item["photo"]:
-              success = send("sendPhoto", {
-                  "chat_id": channel,
-                  "photo": item["photo"],
-                  "caption": text,
-                  "parse_mode": "HTML"
-              })
-
-          if not success:
-              success = send("sendMessage", {
-                  "chat_id": channel,
-                  "text": text,
-                  "parse_mode": "HTML",
-                  "link_preview_options": {
-                      "is_disabled": False,
-                      "url": item["link"],
-                      "prefer_large_media": True,
-                      "show_above_text": True
-                  }
-              })
-
-          if not success:
-              raise SystemExit("Telegram publication failed")
-
-          seen.append(item["key"])
+          seen.append(key)
           state.write_text(json.dumps(seen[-10000:]))
-          print("News published successfully")
+          print("WORLD NEWS V3: published with image")
           PY
 
       - name: Save history
         run: |
-          git config user.name "News Bot"
+          git config user.name "World News Bot"
           git config user.email "news-bot@users.noreply.github.com"
           if [ -f published.json ]; then
             git add published.json
