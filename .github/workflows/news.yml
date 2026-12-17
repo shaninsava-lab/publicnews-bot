@@ -1,4 +1,4 @@
-name: World News V3
+name: World News V4
 
 on:
   schedule:
@@ -19,19 +19,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install
-        run: pip install feedparser requests beautifulsoup4 pillow
+        run: pip install requests feedparser beautifulsoup4 pillow
 
-      - name: Publish news
+      - name: Publish V4
         env:
           BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: |
           python - <<'PY'
-          import os, io, json, time, html
-          import hashlib, calendar, textwrap
+          import os, io, re, json, time, html
+          import hashlib, calendar
           import requests, feedparser
           from pathlib import Path
           from bs4 import BeautifulSoup
           from PIL import Image, ImageDraw, ImageFont
+          from concurrent.futures import ThreadPoolExecutor
 
           token = os.environ["BOT_TOKEN"]
           api = f"https://api.telegram.org/bot{token}/"
@@ -40,62 +41,90 @@ jobs:
           seen = json.loads(state.read_text()) if state.exists() else []
 
           feeds = [
-              ("Новости", "https://lenta.ru/rss/news"),
-              ("Новости", "https://www.interfax.ru/rss.asp"),
-              ("Технологии", "https://www.ixbt.com/export/news.rss"),
-              ("Спорт", "https://www.sports.ru/rss/all_news.xml"),
-              ("Наука", "https://nplus1.ru/rss")
+              ("Новости", "Лента", "https://lenta.ru/rss/news"),
+              ("Новости", "Интерфакс", "https://www.interfax.ru/rss.asp"),
+              ("Новости", "Коммерсантъ", "https://www.kommersant.ru/RSS/news.xml"),
+              ("Экономика", "РБК", "https://rssexport.rbc.ru/rbcnews/news/30/full.rss"),
+              ("Технологии", "iXBT", "https://www.ixbt.com/export/news.rss"),
+              ("Спорт", "Sports", "https://www.sports.ru/rss/all_news.xml"),
+              ("Наука", "N+1", "https://nplus1.ru/rss"),
+              ("Технологии", "3DNews", "https://3dnews.ru/news/rss/")
           ]
 
-          def clean(value):
-              return BeautifulSoup(value or "", "html.parser").get_text(" ", strip=True)
+          # Add only sources with confirmed reuse permission.
+          photo_allowed = set()
 
-          def category(title, default):
+          colors = {
+              "Политика": "#a91e35",
+              "Экономика": "#087b62",
+              "Спорт": "#216bc2",
+              "Наука": "#7249b7",
+              "Технологии": "#087d9b",
+              "Происшествия": "#ba3825",
+              "ШоуБизнес": "#a12b77",
+              "Новости": "#c51630"
+          }
+
+          def clean(value):
+              soup = BeautifulSoup(value or "", "html.parser")
+              return " ".join(soup.get_text(" ", strip=True).split())
+
+          def classify(title, default):
+              if default in ("Спорт", "Наука", "Технологии"):
+                  return default
               groups = {
+                  "Происшествия": ["пожар", "авария", "дтп", "землетряс", "наводнен"],
                   "ШоуБизнес": ["певец", "певица", "артист", "актёр", "актер", "концерт"],
-                  "Экономика": ["рубль", "доллар", "банк", "нефть", "инфляц"],
-                  "Происшествия": ["пожар", "авария", "дтп", "землетряс"],
-                  "Политика": ["президент", "министр", "санкци", "выборы"],
-                  "Спорт": ["футбол", "хоккей", "теннис", "чемпионат"]
+                  "Политика": ["президент", "министр", "выборы", "парламент", "санкци"],
+                  "Экономика": ["рубль", "доллар", "банк", "нефть", "инфляц", "экономик"],
+                  "Спорт": ["футбол", "хоккей", "теннис", "чемпионат", "спортсмен"],
+                  "Технологии": ["смартфон", "нейросет", "процессор", "робот"]
               }
-              for name, words in groups.items():
+              for cat, words in groups.items():
                   if any(w in title.lower() for w in words):
-                      return name
+                      return cat
               return default
 
-          def picture(title, cat):
-              im = Image.new("RGB", (1280, 720), "#101e42")
-              draw = ImageDraw.Draw(im)
-              path = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-              large = ImageFont.truetype(path, 65)
-              medium = ImageFont.truetype(path, 42)
-              small = ImageFont.truetype(path, 28)
-              draw.rectangle((0, 0, 1280, 115), fill="#c51630")
-              draw.text((50, 18), "WORLD NEWS", font=large, fill="white")
-              draw.text((50, 145), cat.upper(), font=small, fill="#7dcaff")
-              y = 215
-              for line in textwrap.wrap(title, width=35)[:7]:
-                  draw.text((50, y), line, font=medium, fill="white")
-                  y += 55
-              draw.rectangle((0, 625, 1280, 720), fill="#09152d")
-              draw.text((50, 650), "@publicnewsworl", font=small, fill="white")
-              draw.text((750, 650), "НОВОСТНАЯ КАРТОЧКА", font=small, fill="white")
-              buffer = io.BytesIO()
-              im.save(buffer, format="JPEG", quality=94)
-              buffer.seek(0)
-              return buffer
+          def excerpt(value, title):
+              value = clean(value)
+              if value.startswith(title):
+                  value = value[len(title):].strip(" .:-")
+              sentences = re.split(r"(?<=[.!?])\s+", value)
+              selected = []
+              count = 0
+              for sentence in sentences:
+                  words = len(sentence.split())
+                  if count + words > 25:
+                      break
+                  if sentence.endswith((".", "!", "?")):
+                      selected.append(sentence)
+                      count += words
+              result = " ".join(selected)
+              return result if len(result) >= 90 else ""
 
-          news = []
+          def photo_url(item, feed_url):
+              if feed_url not in photo_allowed:
+                  return None
+              for media in item.get("media_content", []):
+                  url = media.get("url", "")
+                  if url.startswith("https://") and (
+                      media.get("medium") == "image" or
+                      media.get("type", "").startswith("image/")
+                  ):
+                      return url
+              return None
 
-          for default, url in feeds:
+          def collect(source):
+              default, name, url = source
+              result = []
               try:
-                  response = requests.get(url, timeout=12)
+                  response = requests.get(url, timeout=15)
                   response.raise_for_status()
                   feed = feedparser.parse(response.content)
-                  for item in feed.entries[:25]:
+                  for item in feed.entries[:35]:
                       title = clean(item.get("title"))
                       link = item.get("link", "")
-                      date = item.get("published_parsed")
+                      date = item.get("published_parsed") or item.get("updated_parsed")
                       if not title or not date:
                           continue
                       if not link.startswith(("https://", "http://")):
@@ -104,60 +133,134 @@ jobs:
                       if not 0 <= time.time()-stamp < 21600:
                           continue
                       key = hashlib.sha256(title.lower().encode()).hexdigest()
-                      if key in seen:
+                      linkkey = hashlib.sha256(link.encode()).hexdigest()
+                      if key in seen or linkkey in seen:
                           continue
-                      desc = clean(item.get("summary", ""))
-                      if desc.startswith(title):
-                          desc = desc[len(title):].strip(" .:-")
-                      if len(desc) < 120:
+                      desc = excerpt(item.get("summary", ""), title)
+                      if not desc:
                           continue
-                      words = desc.split()
-                      excerpt = " ".join(words[:25])
-                      if len(words) > 25:
-                          excerpt += "…"
-                      cat = category(title, default)
-                      news.append((stamp, key, title, excerpt, link, cat))
+                      cat = classify(title, default)
+                      priority = 900 if any(
+                          w in title.lower() for w in
+                          ["срочно", "землетрясение", "эвакуация"]
+                      ) else 0
+                      result.append({
+                          "score": stamp + priority,
+                          "key": key,
+                          "linkkey": linkkey,
+                          "title": title,
+                          "desc": desc,
+                          "link": link,
+                          "cat": cat,
+                          "source": name,
+                          "photo": photo_url(item, url)
+                      })
+                  print(name, "eligible:", len(result))
               except Exception:
-                  print("Feed unavailable:", default)
+                  print("Source unavailable:", name)
+              return result
+
+          def make_picture(title, cat):
+              im = Image.new("RGB", (1280, 720))
+              draw = ImageDraw.Draw(im)
+              for y in range(720):
+                  draw.line((0,y,1280,y), fill=(8+y//40,18+y//25,42+y//14))
+              path = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+              brand = ImageFont.truetype(path, 64)
+              font = ImageFont.truetype(path, 45)
+              small = ImageFont.truetype(path, 29)
+              color = colors.get(cat, "#c51630")
+              draw.rectangle((0,0,1280,115), fill=color)
+              draw.text((50,17), "WORLD NEWS", font=brand, fill="white")
+              draw.text((55,150), cat.upper(), font=small, fill="#8bd6ff")
+              draw.line((55,200,1225,200), fill=color, width=5)
+              lines = []
+              line = ""
+              for word in title.split():
+                  candidate = (line + " " + word).strip()
+                  if draw.textlength(candidate, font=font) > 1160 and line:
+                      lines.append(line)
+                      line = word
+                  else:
+                      line = candidate
+              if line:
+                  lines.append(line)
+              if len(lines) > 6:
+                  lines = lines[:6]
+                  while draw.textlength(lines[-1]+"…", font=font) > 1160:
+                      lines[-1] = lines[-1][:-1]
+                  lines[-1] += "…"
+              y = 225
+              for line in lines:
+                  draw.text((55,y), line, font=font, fill="white")
+                  y += 59
+              draw.rectangle((0,635,1280,720), fill="#071126")
+              draw.text((55,660), "@publicnewsworl", font=small, fill="white")
+              draw.text((780,660), "НОВОСТНАЯ КАРТОЧКА", font=small, fill="white")
+              buffer = io.BytesIO()
+              im.save(buffer, format="JPEG", quality=94)
+              buffer.seek(0)
+              return buffer
+
+          with ThreadPoolExecutor(max_workers=8) as pool:
+              news = [item for group in pool.map(collect, feeds) for item in group]
 
           if not news:
-              print("No suitable detailed news")
+              print("V4: no eligible news")
               raise SystemExit(0)
 
-          stamp, key, title, desc, link, cat = max(news)
+          item = max(news, key=lambda x: x["score"])
+          title = item["title"]
+          if len(title) > 250:
+              title = title[:247].rsplit(" ",1)[0] + "…"
+
+          cat = item["cat"]
+          link = html.escape(item["link"], quote=True)
 
           caption = (
-              f"<b>📰 {html.escape(cat)}</b>\n\n"
-              f"<b>{html.escape(title[:220])}</b>\n\n"
-              f"Из сообщения источника:\n"
-              f"{html.escape(desc[:500])}\n\n"
-              f'🔗 <a href="{html.escape(link, quote=True)}">Читать полностью</a>\n\n'
-              f"#{cat} #Новости\n"
-              "<b>WORLD NEWS</b>"
+              f"<b>{html.escape(cat.upper())}</b>\n\n"
+              f"<b>{html.escape(title)}</b>\n\n"
+              f"«{html.escape(item['desc'])}»\n\n"
+              f'🔗 <a href="{link}">{html.escape(item["source"])}</a>\n\n'
+              f"#{cat} #Новости\n\n"
+              '🌐 <b>WORLD NEWS</b> | '
+              '<a href="https://t.me/publicnewsworl">Подписаться</a>'
           )
 
+          data = {
+              "chat_id": channel,
+              "caption": caption,
+              "parse_mode": "HTML"
+          }
+
           try:
-              result = requests.post(
-                  api + "sendPhoto",
-                  data={
-                      "chat_id": channel,
-                      "caption": caption,
-                      "parse_mode": "HTML"
-                  },
-                  files={
-                      "photo": ("news.jpg", picture(title, cat), "image/jpeg")
-                  },
-                  timeout=30
-              )
+              response = None
+              if item["photo"]:
+                  response = requests.post(
+                      api + "sendPhoto",
+                      data={**data, "photo": item["photo"]},
+                      timeout=25
+                  )
+              if response is None or not response.ok:
+                  response = requests.post(
+                      api + "sendPhoto",
+                      data=data,
+                      files={"photo": (
+                          "news.jpg",
+                          make_picture(title, cat),
+                          "image/jpeg"
+                      )},
+                      timeout=30
+                  )
           except requests.RequestException:
               raise SystemExit("Telegram connection failed")
 
-          if not result.ok:
-              raise SystemExit("Telegram error: " + str(result.status_code))
+          if not response.ok:
+              raise SystemExit("Telegram error: " + str(response.status_code))
 
-          seen.append(key)
-          state.write_text(json.dumps(seen[-10000:]))
-          print("WORLD NEWS V3: published with image")
+          seen.extend([item["key"], item["linkkey"]])
+          state.write_text(json.dumps(seen[-20000:]))
+          print("WORLD NEWS V4: published successfully")
           PY
 
       - name: Save history
