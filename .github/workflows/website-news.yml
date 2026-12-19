@@ -1,0 +1,153 @@
+name: World News V8 Live Feed
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install
+        run: pip install requests feedparser beautifulsoup4
+
+      - name: Collect news
+        run: |
+          python - <<'PY'
+          import json, time, calendar, re
+          import requests, feedparser
+          from pathlib import Path
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+          from bs4 import BeautifulSoup
+          from concurrent.futures import ThreadPoolExecutor
+
+          feeds = [
+              ("Новости","РИА Новости","https://ria.ru/export/rss2/archive/index.xml"),
+              ("Новости","ТАСС","https://tass.ru/rss/v2.xml"),
+              ("Новости","Лента","https://lenta.ru/rss/news"),
+              ("Новости","Коммерсантъ","https://www.kommersant.ru/RSS/news.xml"),
+              ("Экономика","РБК","https://rssexport.rbc.ru/rbcnews/news/30/full.rss"),
+              ("Крипта","ForkLog","https://forklog.com/feed"),
+              ("ИИ","Хабр","https://habr.com/ru/rss/hubs/artificial_intelligence/articles/?fl=ru"),
+              ("Технологии","3DNews","https://3dnews.ru/news/rss/"),
+              ("Технологии","iXBT","https://www.ixbt.com/export/news.rss"),
+              ("Спорт","Sports.ru","https://www.sports.ru/rss/all_news.xml"),
+              ("Наука","N+1","https://nplus1.ru/rss"),
+              ("Игры","Игромания","https://www.igromania.ru/rss/rss.xml")
+          ]
+
+          def clean(value):
+              return " ".join(BeautifulSoup(value or "", "html.parser").get_text(" ",strip=True).split())
+
+          def classify(title, default):
+              t = title.lower()
+              if default in ("Крипта","ИИ","Спорт","Наука","Игры"):
+                  return default
+              if re.search(r"\bии\b",t):
+                  return "ИИ"
+              groups = {
+                  "Крипта":["биткоин","криптовалют","блокчейн","ethereum"],
+                  "ИИ":["нейросет","искусственный интеллект","openai","chatgpt"],
+                  "Происшествия":["пожар","авария","дтп","землетряс"],
+                  "ШоуБизнес":["певец","певица","артист","актёр","концерт"],
+                  "Спорт":["футбол","хоккей","теннис"],
+                  "Экономика":["инфляц","экономик","рубль","доллар"],
+                  "Мир":["иордан","израил","франци","германи","сша","кита"],
+                  "Россия":["росси","москв","петербург","российск"],
+                  "Политика":["президент","парламент","выборы","санкци"]
+              }
+              for cat,words in groups.items():
+                  if any(w in t for w in words):
+                      return cat
+              return default if default!="Новости" else "Мир"
+
+          def collect(source):
+              default,name,url = source
+              result = []
+              try:
+                  r = requests.get(url,timeout=15)
+                  r.raise_for_status()
+                  feed = feedparser.parse(r.content)
+                  for item in feed.entries[:40]:
+                      title = clean(item.get("title"))
+                      link = item.get("link","")
+                      date = item.get("published_parsed") or item.get("updated_parsed")
+                      if not title or not date:
+                          continue
+                      if not link.startswith(("https://","http://")):
+                          continue
+                      stamp = calendar.timegm(date)
+                      if not 0 <= time.time()-stamp < 172800:
+                          continue
+                      desc = clean(item.get("summary"))
+                      if desc.startswith(title):
+                          desc = desc[len(title):].strip(" .:-")
+                      words = desc.split()
+                      desc = " ".join(words[:25])
+                      if len(words)>25:
+                          desc += "…"
+                      result.append({
+                          "title":title,
+                          "desc":desc,
+                          "link":link,
+                          "cat":classify(title,default),
+                          "source":name,
+                          "stamp":stamp,
+                          "date":datetime.fromtimestamp(stamp,ZoneInfo("Europe/Moscow")).strftime("%d.%m.%Y %H:%M МСК")
+                      })
+                  print(name,len(result))
+              except Exception:
+                  print("Unavailable:",name)
+              return result
+
+          with ThreadPoolExecutor(max_workers=10) as pool:
+              articles = [a for group in pool.map(collect,feeds) for a in group]
+
+          if not articles:
+              raise SystemExit("No news available; keeping existing deployed site")
+
+          articles.sort(key=lambda a:a["stamp"],reverse=True)
+          seen_titles=set()
+          seen_links=set()
+          result=[]
+
+          for a in articles:
+              title=a["title"].lower()
+              if title in seen_titles or a["link"] in seen_links:
+                  continue
+              seen_titles.add(title)
+              seen_links.add(a["link"])
+              result.append(a)
+
+          Path("site/news.json").write_text(
+              json.dumps(result[:250],ensure_ascii=False),
+              encoding="utf-8"
+          )
+          print("Website news:",len(result[:250]))
+          PY
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./site
+
+      - name: Deploy live website
+        id: deployment
+        uses: actions/deploy-pages@v4
