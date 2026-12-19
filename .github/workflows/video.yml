@@ -1,0 +1,134 @@
+name: World News V7 Video
+
+on:
+  schedule:
+    - cron: '15 6,12,18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: world-news-video
+  cancel-in-progress: false
+
+jobs:
+  video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg espeak-ng fonts-dejavu-core
+          pip install requests feedparser pillow beautifulsoup4
+
+      - name: Create video
+        run: |
+          python - <<'PY'
+          import requests, feedparser, time, calendar
+          import subprocess
+          from PIL import Image, ImageDraw, ImageFont
+          from bs4 import BeautifulSoup
+
+          feeds = [
+              ("РОССИЯ", "https://www.kommersant.ru/RSS/news.xml"),
+              ("МИР", "https://lenta.ru/rss/news"),
+              ("КРИПТОВАЛЮТЫ", "https://forklog.com/feed"),
+              ("ТЕХНОЛОГИИ", "https://3dnews.ru/news/rss/")
+          ]
+
+          news = []
+
+          for cat, url in feeds:
+              try:
+                  r = requests.get(url, timeout=15)
+                  r.raise_for_status()
+                  feed = feedparser.parse(r.content)
+                  for item in feed.entries[:15]:
+                      title = BeautifulSoup(item.get("title", ""), "html.parser").get_text(" ", strip=True)
+                      date = item.get("published_parsed")
+                      link = item.get("link", "")
+                      if title and date and link.startswith("https://"):
+                          stamp = calendar.timegm(date)
+                          if 0 <= time.time()-stamp < 14400:
+                              news.append((stamp, cat, title, link))
+              except Exception:
+                  print("Feed unavailable:", cat)
+
+          if not news:
+              raise SystemExit("No fresh news available")
+
+          stamp, cat, title, link = max(news)
+          title = title[:300]
+
+          im = Image.new("RGB", (1080,1920))
+          d = ImageDraw.Draw(im)
+
+          for y in range(1920):
+              d.line((0,y,1080,y), fill=(8+y//100,15+y//65,40+y//35))
+
+          path = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+          big = ImageFont.truetype(path, 82)
+          medium = ImageFont.truetype(path, 54)
+          small = ImageFont.truetype(path, 34)
+
+          d.rectangle((0,100,1080,250), fill="#cf1835")
+          d.text((540,175), "WORLD NEWS", font=big, fill="white", anchor="mm")
+
+          d.ellipse((260,350,820,910), outline="#426b99", width=5)
+          d.ellipse((400,350,680,910), outline="#426b99", width=4)
+          d.ellipse((260,490,820,770), outline="#426b99", width=4)
+          d.line((260,630,820,630), fill="#426b99", width=4)
+          d.text((540,630), "WN", font=big, fill="white", anchor="mm")
+
+          d.rectangle((50,950,1030,1030), fill="#cf1835")
+          d.text((540,990), cat, font=medium, fill="white", anchor="mm")
+
+          lines = []
+          line = ""
+          for word in title.split():
+              test = (line+" "+word).strip()
+              if d.textlength(test, font=medium)>950 and line:
+                  lines.append(line)
+                  line = word
+              else:
+                  line = test
+          if line:
+              lines.append(line)
+
+          y = 1080
+          for line in lines[:9]:
+              d.text((55,y), line, font=medium, fill="white")
+              y += 70
+
+          d.rectangle((0,1760,1080,1920), fill="#cf1835")
+          d.text((540,1810), "ПОДПИШИСЬ НА WORLD NEWS", font=small, fill="white", anchor="mm")
+          d.text((540,1870), "@publicnewsworl", font=medium, fill="white", anchor="mm")
+
+          im.save("card.png")
+
+          speech = "Главные новости. " + title + ". Подробнее в телеграм канале Ворлд Ньюс."
+          subprocess.run(["espeak-ng","-v","ru","-s","145","-w","voice.wav",speech], check=True)
+
+          subprocess.run([
+              "ffmpeg","-y","-loop","1","-i","card.png",
+              "-i","voice.wav","-c:v","libx264",
+              "-preset","fast","-tune","stillimage",
+              "-c:a","aac","-b:a","128k",
+              "-pix_fmt","yuv420p","-r","25",
+              "-movflags","+faststart","-shortest","news.mp4"
+          ], check=True)
+
+          with open("source.txt","w") as f:
+              f.write(title+"\n"+link+"\nhttps://t.me/publicnewsworl")
+          PY
+
+      - name: Save video
+        uses: actions/upload-artifact@v4
+        with:
+          name: World-News-Video
+          path: |
+            news.mp4
+            source.txt
+          retention-days: 3
