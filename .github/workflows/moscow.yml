@@ -1,4 +1,4 @@
-name: World News V9.2 Moscow AI
+name: World News V9.3 Moscow AI
 
 on:
   schedule:
@@ -15,12 +15,12 @@ concurrency:
 jobs:
   moscow:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - run: pip install requests feedparser beautifulsoup4 pillow
 
-      - name: Moscow AI V9.2
+      - name: Moscow AI V9.3
         env:
           BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           GEMINI_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -182,6 +182,33 @@ jobs:
 
               return result
 
+          def available_models():
+              if not gemini:
+                  return []
+              try:
+                  r = requests.get(
+                      "https://generativelanguage.googleapis.com/v1beta/models",
+                      headers={"x-goog-api-key": gemini},
+                      params={"pageSize": 100},
+                      timeout=15
+                  )
+                  print("Gemini model list status:", r.status_code)
+                  r.raise_for_status()
+                  names = [
+                      m["name"] for m in r.json().get("models", [])
+                      if "generateContent" in m.get("supportedGenerationMethods", [])
+                      and m.get("name", "").startswith("models/gemini-")
+                      and "flash" in m["name"]
+                      and not any(x in m["name"] for x in ("image", "audio", "tts", "live", "robot", "preview"))
+                  ]
+                  return sorted(names, key=lambda n: ("lite" not in n, n), reverse=False)
+              except Exception as e:
+                  print("Model discovery failed:", type(e).__name__)
+                  return []
+
+          models = available_models()
+          print("Available text models:", models)
+
           def ai_write(item):
               if not gemini:
                   print("GEMINI_API_KEY is missing")
@@ -207,9 +234,10 @@ jobs:
                   }, ensure_ascii=False)
               )
 
-              try:
+              for model in models[:3]:
+                try:
                   r = requests.post(
-                      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+                      "https://generativelanguage.googleapis.com/v1beta/"+model+":generateContent",
                       headers={"x-goog-api-key": gemini},
                       json={
                           "contents": [{
@@ -226,7 +254,9 @@ jobs:
                   print("Gemini HTTP status:", r.status_code)
 
                   if not r.ok:
-                      return None
+                      if r.status_code in (401, 403, 429):
+                          return None
+                      continue
 
                   parts = r.json()["candidates"][0]["content"]["parts"]
 
@@ -238,14 +268,14 @@ jobs:
 
                   if not 40 <= len(text) <= 1800:
                       print("Gemini output unsuitable")
-                      return None
+                      continue
 
                   print("AI article length:", len(text))
                   return text
 
-              except Exception as e:
+                except Exception as e:
                   print("Gemini failed:", type(e).__name__)
-                  return None
+              return None
 
           def fallback(desc):
               words = desc.split()
@@ -474,7 +504,7 @@ jobs:
           except requests.RequestException:
               raise SystemExit("Telegram connection failed")
 
-          print("WORLD NEWS V9.2 published successfully")
+          print("WORLD NEWS V9.3 published successfully")
           PY
 
       - name: Save history
