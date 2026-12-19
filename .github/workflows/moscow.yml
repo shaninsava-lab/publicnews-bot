@@ -1,0 +1,229 @@
+name: World News V9 Moscow
+
+on:
+  schedule:
+    - cron: '4-59/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: news-bot
+  cancel-in-progress: false
+
+jobs:
+  moscow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests feedparser beautifulsoup4 pillow
+      - name: Moscow news
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os, io, re, json, time, html
+          import hashlib, calendar
+          import requests, feedparser
+          from pathlib import Path
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+          from difflib import SequenceMatcher
+          from bs4 import BeautifulSoup
+          from PIL import Image, ImageDraw, ImageFont
+          from concurrent.futures import ThreadPoolExecutor
+
+          state = Path("published.json")
+          history = Path("moscow_history.json")
+          seen = json.loads(state.read_text()) if state.exists() else []
+          recent = json.loads(history.read_text()) if history.exists() else []
+          token = os.environ["BOT_TOKEN"]
+
+          feeds = [
+              ("Москва 24", "https://www.m24.ru/rss.xml", True),
+              ("Агентство Москва", "https://www.mskagency.ru/rss", True),
+              ("РИА Новости", "https://ria.ru/export/rss2/archive/index.xml", False),
+              ("Лента", "https://lenta.ru/rss/news", False),
+              ("Интерфакс", "https://www.interfax.ru/rss.asp", False),
+              ("Коммерсантъ", "https://www.kommersant.ru/RSS/news.xml", False)
+          ]
+
+          def clean(value):
+              return " ".join(BeautifulSoup(value or "", "html.parser").get_text(" ", strip=True).split())
+
+          def local_news(title, desc):
+              text = (title + " " + desc).lower()
+              return any(word in text for word in [
+                  "москв", "московск", "подмосков",
+                  "мцд", "мцк", "собянин", "мкад",
+                  "зеленоград", "новая москва"
+              ])
+
+          def category(title):
+              t = title.lower()
+              groups = {
+                  "ТРАНСПОРТ": ["метро", "мцд", "мцк", "автобус", "трамва", "перекрыт", "пробк"],
+                  "ПОГОДА": ["снег", "мороз", "погод", "гололед", "гололёд", "температур"],
+                  "ПРОИСШЕСТВИЯ": ["пожар", "авари", "дтп", "эвакуац"],
+                  "КУЛЬТУРА": ["фестивал", "выставк", "концерт", "театр", "музей"],
+                  "ГОРОД": ["строительств", "ремонт", "благоустройств", "реновац"]
+              }
+              for cat, words in groups.items():
+                  if any(w in t for w in words):
+                      return cat
+              return "НОВОСТИ СТОЛИЦЫ"
+
+          def collect(source):
+              name, url, local = source
+              result = []
+              try:
+                  r = requests.get(url, timeout=15)
+                  r.raise_for_status()
+                  feed = feedparser.parse(r.content)
+                  for item in feed.entries[:50]:
+                      title = clean(item.get("title"))
+                      desc = clean(item.get("summary"))
+                      link = item.get("link", "")
+                      date = item.get("published_parsed") or item.get("updated_parsed")
+                      if not title or not date:
+                          continue
+                      if not link.startswith(("https://", "http://")):
+                          continue
+                      if not local_news(title, desc):
+                          continue
+                      stamp = calendar.timegm(date)
+                      if not 0 <= time.time()-stamp < 21600:
+                          continue
+                      key = hashlib.sha256(title.lower().encode()).hexdigest()
+                      linkkey = hashlib.sha256(link.encode()).hexdigest()
+                      if key in seen or linkkey in seen:
+                          continue
+                      if any(SequenceMatcher(None,title.lower(),old.lower()).ratio()>0.8 for old in recent[-100:]):
+                          continue
+                      if desc.startswith(title):
+                          desc = desc[len(title):].strip(" .:-")
+                      sentences = re.split(r"(?<=[.!?])\s+", desc)
+                      selected = []
+                      count = 0
+                      for sentence in sentences:
+                          n = len(sentence.split())
+                          if count+n>25:
+                              break
+                          if sentence.endswith((".", "!", "?")):
+                              selected.append(sentence)
+                              count += n
+                      excerpt = " ".join(selected)
+                      if len(excerpt)<60:
+                          continue
+                      result.append((stamp,key,linkkey,title,excerpt,link,name))
+                  print(name, "eligible:", len(result))
+              except Exception:
+                  print("Unavailable:", name)
+              return result
+
+          def picture(title, cat):
+              im = Image.new("RGB",(1280,720))
+              d = ImageDraw.Draw(im)
+              for y in range(720):
+                  d.line((0,y,1280,y),fill=(8+y//40,20+y//25,43+y//13))
+              path = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+              brand = ImageFont.truetype(path,54)
+              big = ImageFont.truetype(path,48)
+              medium = ImageFont.truetype(path,30)
+              small = ImageFont.truetype(path,24)
+
+              for x,h,w in [(680,280,90),(790,390,95),(905,320,85),(1000,480,100),(1120,350,100)]:
+                  d.rectangle((x,610-h,x+w,610),fill="#24486b")
+                  for yy in range(630-h,580,40):
+                      for xx in range(x+15,x+w-10,25):
+                          d.rectangle((xx,yy,xx+9,yy+15),fill="#416688")
+              d.polygon([(1000,130),(1050,40),(1100,130)],fill="#24486b")
+
+              d.rectangle((40,35,500,115),fill="#d8203d")
+              d.text((55,43),"WORLD NEWS",font=brand,fill="white")
+              d.rectangle((500,35,760,115),fill="#ffffff")
+              d.text((520,57),"МОСКВА",font=medium,fill="#142b4b")
+              d.rectangle((40,155,600,210),fill="#2867bc")
+              d.text((55,164),cat,font=medium,fill="white")
+              d.rectangle((40,245,50,580),fill="#e82d45")
+
+              lines=[]
+              line=""
+              for word in title.split():
+                  test=(line+" "+word).strip()
+                  if d.textlength(test,font=big)>1120 and line:
+                      lines.append(line)
+                      line=word
+                  else:
+                      line=test
+              if line:
+                  lines.append(line)
+              if len(lines)>5:
+                  lines=lines[:5]
+                  lines[-1]+="…"
+              y=245
+              for line in lines:
+                  d.text((75,y),line,font=big,fill="white",stroke_width=2,stroke_fill="#0b172b")
+                  y+=64
+
+              d.rectangle((0,610,1280,720),fill="#071326")
+              d.rectangle((0,610,1280,617),fill="#d8203d")
+              d.text((40,635),"МОСКВА • 24/7",font=medium,fill="white")
+              d.text((40,680),"@publicnewsworl",font=small,fill="#b6d0e8")
+              now=datetime.now(ZoneInfo("Europe/Moscow"))
+              d.text((850,640),now.strftime("%d.%m.%Y | %H:%M МСК"),font=small,fill="white")
+              d.text((850,680),"НОВОСТНАЯ КАРТОЧКА",font=small,fill="#b6d0e8")
+              buf=io.BytesIO()
+              im.save(buf,format="JPEG",quality=95)
+              buf.seek(0)
+              return buf
+
+          with ThreadPoolExecutor(max_workers=6) as pool:
+              news=[item for group in pool.map(collect,feeds) for item in group]
+
+          if not news:
+              print("No suitable Moscow news")
+              raise SystemExit(0)
+
+          stamp,key,linkkey,title,desc,link,source=max(news)
+          cat=category(title)
+          caption=(
+              "<b>🏙 МОСКВА | "+html.escape(cat)+"</b>\n\n"
+              "<b>"+html.escape(title[:250])+"</b>\n\n"
+              "«"+html.escape(desc)+"»\n\n"
+              '<a href="'+html.escape(link,quote=True)+'">Источник: '+html.escape(source)+'</a>\n\n'
+              "#Москва #Новости\n\n"
+              '🌐 <b>WORLD NEWS</b> | <a href="https://t.me/publicnewsworl">Подписаться</a>'
+          )
+
+          try:
+              r=requests.post(
+                  f"https://api.telegram.org/bot{token}/sendPhoto",
+                  data={"chat_id":"@publicnewsworl","caption":caption,"parse_mode":"HTML"},
+                  files={"photo":("moscow.jpg",picture(title,cat),"image/jpeg")},
+                  timeout=30
+              )
+          except requests.RequestException:
+              raise SystemExit("Telegram connection failed")
+
+          if not r.ok:
+              raise SystemExit("Telegram error: "+str(r.status_code))
+
+          seen.extend([key,linkkey])
+          recent.append(title)
+          state.write_text(json.dumps(seen[-20000:]))
+          history.write_text(json.dumps(recent[-200:],ensure_ascii=False))
+          print("Moscow news published")
+          PY
+
+      - name: Save history
+        run: |
+          git config user.name "World News Moscow"
+          git config user.email "news-bot@users.noreply.github.com"
+          if [ -f moscow_history.json ]; then
+            git add published.json moscow_history.json
+            git diff --cached --quiet || git commit -m "Update Moscow news history"
+            git push
+          fi
