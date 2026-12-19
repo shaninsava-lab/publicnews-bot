@@ -1,0 +1,73 @@
+name: World News Hourly Digest
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hourly-digest
+  cancel-in-progress: false
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: pip install requests feedparser beautifulsoup4
+      - env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os, time, calendar, html
+          import requests, feedparser
+          from bs4 import BeautifulSoup
+          from difflib import SequenceMatcher
+          from concurrent.futures import ThreadPoolExecutor
+          feeds = [
+              ("РИА", "https://ria.ru/export/rss2/archive/index.xml"),
+              ("ТАСС", "https://tass.ru/rss/v2.xml"),
+              ("РБК", "https://rssexport.rbc.ru/rbcnews/news/30/full.rss"),
+              ("Москва 24", "https://www.m24.ru/rss.xml"),
+              ("Интерфакс", "https://www.interfax.ru/rss.asp"),
+              ("ForkLog", "https://forklog.com/feed"),
+              ("3DNews", "https://3dnews.ru/news/rss/")
+          ]
+          def collect(feed):
+              name, url = feed
+              out = []
+              try:
+                  r = requests.get(url, timeout=12)
+                  r.raise_for_status()
+                  for e in feedparser.parse(r.content).entries[:40]:
+                      date = e.get("published_parsed") or e.get("updated_parsed")
+                      link = e.get("link", "")
+                      title = BeautifulSoup(e.get("title", ""), "html.parser").get_text(" ", strip=True)
+                      if not date or not title or not link.startswith(("https://", "http://")):
+                          continue
+                      stamp = calendar.timegm(date)
+                      if 0 <= time.time()-stamp < 3600:
+                          out.append((stamp, title, link, name))
+              except Exception as exc:
+                  print(name, type(exc).__name__)
+              return out
+          with ThreadPoolExecutor(max_workers=7) as pool:
+              items = sorted([x for group in pool.map(collect, feeds) for x in group], reverse=True)
+          selected = []
+          for item in items:
+              if any(item[2] == x[2] or SequenceMatcher(None,item[1].lower(),x[1].lower()).ratio() > .75 for x in selected):
+                  continue
+              selected.append(item)
+              if len(selected) == 5:
+                  break
+          if not selected:
+              print("No fresh items")
+              raise SystemExit(0)
+          lines = ["<b>🕐 ГЛАВНОЕ ЗА ЧАС | WORLD NEWS</b>"]
+          for i, (_, title, link, source) in enumerate(selected, 1):
+              lines.append(f'{i}. <a href="{html.escape(link, quote=True)}">{html.escape(title[:300])}</a> — {html.escape(source)}')
+          lines.append("#Дайджест | @publicnewsworl")
+          r = requests.post("https://api.telegram.org/bot"+os.environ["BOT_TOKEN"]+"/sendMessage", json={"chat_id":"@publicnewsworl","text":"\n\n".join(lines),"parse_mode":"HTML","link_preview_options":{"is_disabled":True}}, timeout=25)
+          if not r.ok:
+              raise SystemExit("Telegram status: "+str(r.status_code))
+          print("Digest published")
+          PY
