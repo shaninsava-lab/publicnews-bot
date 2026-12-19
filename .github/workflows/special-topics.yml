@@ -1,0 +1,108 @@
+name: World News Special Topics
+on:
+  schedule:
+    - cron: '11 4,7,10,13,16,19 * * *'
+    - cron: '41 5,8,11,14,17,20 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: news-bot
+  cancel-in-progress: false
+jobs:
+  topics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests feedparser beautifulsoup4
+      - env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os, json, time, calendar, hashlib, html, re
+          from pathlib import Path
+          from datetime import datetime, timezone
+          from concurrent.futures import ThreadPoolExecutor
+          from difflib import SequenceMatcher
+          import requests, feedparser
+          from bs4 import BeautifulSoup
+          feeds = {
+              "РИА": "https://ria.ru/export/rss2/archive/index.xml",
+              "ТАСС": "https://tass.ru/rss/v2.xml",
+              "Москва 24": "https://www.m24.ru/rss.xml",
+              "РБК": "https://rssexport.rbc.ru/rbcnews/news/30/full.rss",
+              "3DNews": "https://3dnews.ru/news/rss/",
+              "N+1": "https://nplus1.ru/rss",
+              "iXBT": "https://www.ixbt.com/export/news.rss",
+              "Интерфакс": "https://www.interfax.ru/rss.asp"
+          }
+          topics = [
+              ("🚨 СРОЧНО", r"^\s*(срочно|молния)\s*[:!—-]", ["РИА","ТАСС","Интерфакс"]),
+              ("🤖 ТЕХНОЛОГИИ БУДУЩЕГО", r"нейросет|робот|искусственн.*интеллект|квантов|чип|беспилот", ["3DNews","iXBT","N+1"]),
+              ("🏙 МОСКВА И БУДУЩЕЕ", r"метро|мцд|строительств|реновац|благоустройств|трамва|транспорт", ["Москва 24"]),
+              ("🚘 АВТОМОБИЛЬНЫЙ МИР", r"автомобил|электромобил|автопром|кроссовер|автоваз|гибрид", ["РИА","ТАСС","РБК","iXBT"]),
+              ("🚀 КОСМОС И НАУКА", r"космос|спутник|планет|телескоп|учен|учён|исследован|галактик|ракет", ["N+1","ТАСС","РИА"]),
+              ("💼 БИЗНЕС И ФИНАНСЫ", r"бизнес|банк|бирж|инфляц|экономик|прибыл|инвестиц|рубл|выручк", ["РБК","Интерфакс","ТАСС"])
+          ]
+          state = Path("published.json")
+          hist = Path("special_topics_history.json")
+          seen = json.loads(state.read_text()) if state.exists() else []
+          recent = json.loads(hist.read_text()) if hist.exists() else []
+          def collect(pair):
+              source,url = pair
+              result = []
+              try:
+                  r = requests.get(url, timeout=12)
+                  r.raise_for_status()
+                  for e in feedparser.parse(r.content).entries[:60]:
+                      title = BeautifulSoup(e.get("title",""),"html.parser").get_text(" ",strip=True)
+                      link = e.get("link","")
+                      date = e.get("published_parsed") or e.get("updated_parsed")
+                      if not title or not date or not link.startswith(("https://","http://")):
+                          continue
+                      stamp = calendar.timegm(date)
+                      if not 0 <= time.time()-stamp < 43200:
+                          continue
+                      keys = [hashlib.sha256(v.encode()).hexdigest() for v in (title.lower(),link)]
+                      if any(k in seen for k in keys):
+                          continue
+                      if any(SequenceMatcher(None,title.lower(),x.lower()).ratio()>.82 for x in recent[-100:]):
+                          continue
+                      result.append((stamp,title,link,source,keys))
+              except Exception as e:
+                  print(source,type(e).__name__)
+              return result
+          with ThreadPoolExecutor(max_workers=8) as pool:
+              items = sorted([x for group in pool.map(collect,feeds.items()) for x in group],key=lambda x:x[0],reverse=True)
+          now = datetime.now(timezone.utc)
+          slot = (now.hour + (1 if now.minute >= 30 else 0)) % 5 + 1
+          order = [0,slot]
+          for idx in order:
+              label,pattern,sources = topics[idx]
+              candidates = [x for x in items if x[3] in sources and re.search(pattern,x[1],re.I) and not any(k in seen for k in x[4]) and (idx != 0 or time.time()-x[0] < 3600)]
+              if not candidates:
+                  print("No candidates:",label)
+                  continue
+              _,title,link,source,keys = candidates[0]
+              msg = f'<b>{label} | WORLD NEWS</b>\n\n<b>{html.escape(title[:500])}</b>\n\n🔗 <a href="{html.escape(link,quote=True)}">{html.escape(source)}</a>\n\n@publicnewsworl'
+              r = requests.post("https://api.telegram.org/bot"+os.environ["BOT_TOKEN"]+"/sendMessage",json={"chat_id":"@publicnewsworl","text":msg,"parse_mode":"HTML","link_preview_options":{"is_disabled":True}},timeout=20)
+              if not r.ok:
+                  print("Telegram status:",r.status_code)
+                  continue
+              seen.extend(keys)
+              recent.append(title)
+              state.write_text(json.dumps(seen[-20000:]))
+              hist.write_text(json.dumps(recent[-200:],ensure_ascii=False))
+              print("Published:",label)
+          PY
+      - name: Save history
+        if: always()
+        run: |
+          git config user.name "World News Topics"
+          git config user.email "news-bot@users.noreply.github.com"
+          if [ -f special_topics_history.json ]; then
+            git add published.json special_topics_history.json
+            git diff --cached --quiet || git commit -m "Update special topics history"
+            git push
+          fi
