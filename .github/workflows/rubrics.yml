@@ -1,0 +1,136 @@
+name: World News V7 Rubrics
+
+on:
+  schedule:
+    - cron: '10 5,6,9,10,13,15,18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: world-news-rubrics
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Install
+        run: pip install requests feedparser beautifulsoup4
+
+      - name: Publish rubric
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os, html, time, calendar
+          import requests, feedparser
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+          from bs4 import BeautifulSoup
+
+          token = os.environ["BOT_TOKEN"]
+          channel = "@publicnewsworl"
+          now = datetime.now(ZoneInfo("Europe/Moscow"))
+
+          feeds = {
+              "Россия и мир": "https://www.kommersant.ru/RSS/news.xml",
+              "Мировые события": "https://lenta.ru/rss/news",
+              "Экономика": "https://rssexport.rbc.ru/rbcnews/news/30/full.rss",
+              "Криптовалюты": "https://forklog.com/feed",
+              "ИИ": "https://habr.com/ru/rss/hubs/artificial_intelligence/articles/?fl=ru",
+              "Технологии": "https://3dnews.ru/news/rss/",
+              "Наука": "https://nplus1.ru/rss",
+              "Спорт": "https://www.sports.ru/rss/all_news.xml"
+          }
+
+          schedule = {
+              8: ("☀️ ГЛАВНОЕ К УТРУ", ["Россия и мир", "Экономика", "Технологии"]),
+              12: ("🌍 СОБЫТИЯ ДНЯ", ["Россия и мир", "Мировые события"]),
+              13: ("🤖 AI NEWS", ["ИИ", "Технологии"]),
+              16: ("₿ КРИПТООБЗОР", ["Криптовалюты"]),
+              18: ("📊 ЭКОНОМИКА И БИЗНЕС", ["Экономика"]),
+              21: ("🌙 ИТОГИ ДНЯ", list(feeds))
+          }
+
+          def headlines(category, limit):
+              try:
+                  r = requests.get(feeds[category], timeout=12)
+                  r.raise_for_status()
+                  feed = feedparser.parse(r.content)
+                  result = []
+                  for item in feed.entries:
+                      title = BeautifulSoup(item.get("title", ""), "html.parser").get_text(" ", strip=True)
+                      link = item.get("link", "")
+                      date = item.get("published_parsed") or item.get("updated_parsed")
+                      if not title or not date or not link.startswith(("https://", "http://")):
+                          continue
+                      if not 0 <= time.time()-calendar.timegm(date) < 86400:
+                          continue
+                      result.append(
+                          f'• <a href="{html.escape(link, quote=True)}">{html.escape(title[:220])}</a>'
+                      )
+                      if len(result) >= limit:
+                          break
+                  return result
+              except Exception:
+                  return []
+
+          if now.hour == 9:
+              lines = ["<b>₿ КРИПТОРЫНОК СЕГОДНЯ</b>"]
+              for symbol in ["BTC", "ETH", "SOL", "TON", "BNB"]:
+                  try:
+                      r = requests.get(
+                          "https://data-api.binance.vision/api/v3/ticker/24hr",
+                          params={"symbol": symbol+"USDT"},
+                          timeout=10
+                      )
+                      r.raise_for_status()
+                      data = r.json()
+                      price = float(data["lastPrice"])
+                      change = float(data["priceChangePercent"])
+                      arrow = "🟢" if change >= 0 else "🔴"
+                      lines.append(f"{arrow} <b>{symbol}</b>: {price:,.4f} USDT ({change:+.2f}%)")
+                  except Exception:
+                      continue
+              if len(lines) == 1:
+                  raise SystemExit("Market data unavailable")
+              lines.append("Источник: Binance. Изменение за 24 часа.")
+          else:
+              heading, categories = schedule.get(
+                  now.hour,
+                  ("📰 НОВОСТНОЙ ДАЙДЖЕСТ", ["Россия и мир", "ИИ", "Криптовалюты"])
+              )
+              lines = [f"<b>{heading}</b>"]
+              for category in categories:
+                  items = headlines(category, 2 if len(categories)>3 else 3)
+                  if items:
+                      lines.append("<b>"+html.escape(category)+"</b>")
+                      lines.extend(items)
+              if len(lines) == 1:
+                  raise SystemExit("No fresh news")
+
+          lines.append(now.strftime("%d.%m.%Y | %H:%M МСК"))
+          lines.append('🌐 <b>WORLD NEWS</b> | <a href="https://t.me/publicnewsworl">Подписаться</a>')
+
+          text = "\n\n".join(lines)
+
+          try:
+              r = requests.post(
+                  f"https://api.telegram.org/bot{token}/sendMessage",
+                  json={
+                      "chat_id": channel,
+                      "text": text,
+                      "parse_mode": "HTML",
+                      "link_preview_options": {"is_disabled": True}
+                  },
+                  timeout=25
+              )
+          except requests.RequestException:
+              raise SystemExit("Telegram connection failed")
+          if not r.ok:
+              raise SystemExit("Telegram error: "+str(r.status_code))
+          print("Rubric published")
+          PY
