@@ -112,6 +112,10 @@ main{padding-top:26px!important}
 .more-wrap{text-align:center;margin:30px 0 8px}
 .more-wrap button{padding:13px 26px;background:transparent;border:1px solid var(--line);color:var(--text);font-weight:800}
 .more-wrap button:hover{border-color:var(--red)}
+.update-banner{position:fixed;z-index:30;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:min(470px,calc(100% - 32px));padding:12px 14px 12px 18px;background:var(--red);color:#fff;box-shadow:0 14px 40px #0008;font-size:14px;font-weight:800}
+.update-banner span{flex:1}
+.update-banner button{padding:8px 11px;border:1px solid #fff;background:#fff;color:#172133;font-size:12px;font-weight:800}
+.update-banner .dismiss-update{background:transparent;color:#fff;border-color:#ffffff75}
 footer{margin-top:74px;border-top:1px solid var(--line);background:var(--panel)}
 .footer-top{display:grid;grid-template-columns:minmax(190px,1fr) 2fr;gap:40px;padding-top:40px;padding-bottom:35px}
 .footer-brand{font-size:27px;font-weight:900;letter-spacing:-.06em;line-height:1}
@@ -146,6 +150,7 @@ footer{margin-top:74px;border-top:1px solid var(--line);background:var(--panel)}
 <div class="grid" id="news"><!-- static-news:start --><!-- static-news:end --></div>
 <div class="more-wrap"><button id="more" type="button" hidden>Показать ещё</button></div>
 </main>
+<div class="update-banner" id="update-banner" hidden><span id="update-text" aria-live="polite"></span><button id="apply-update" type="button">Показать</button><button class="dismiss-update" id="dismiss-update" type="button" aria-label="Скрыть уведомление">✕</button></div>
 <footer>
 <div class="wrap footer-top"><div><div class="footer-brand">WORLD <span>NEWS.</span></div><p>Новости России и мира в течение дня. Каждый заголовок ведёт к исходному материалу.</p><div class="footer-links"><a href="https://t.me/publicnewsworl">Telegram ↗</a><a href="./feed.xml">RSS-лента ↗</a></div></div><div><div class="eyebrow">Разделы</div><div class="topic-links"><!-- topic-links:start --><!-- topic-links:end --></div></div></div>
 <div class="wrap footer-bottom">© <span id="year"></span> WORLD NEWS · Время публикации — МСК</div>
@@ -156,6 +161,12 @@ const colors={"Россия":"#285db0","Мир":"#186ba5","Крипта":"#9b6b1
 let selected="Все";
 let visible=24;
 let feedError=false;
+let hasLoadedFeed=false;
+let currentSignature="";
+let pendingArticles=null;
+let pendingSignature="";
+let dismissedSignature="";
+let loading=false;
 const nav=document.getElementById("nav");
 const news=document.getElementById("news");
 const search=document.getElementById("search");
@@ -166,7 +177,9 @@ const feature=document.getElementById("feature");
 const coverLabel=document.getElementById("cover-label");
 const sectionTitle=document.getElementById("section-title");
 const sectionNote=document.getElementById("section-note");
-const updatedText=sectionNote.textContent;
+const updateBanner=document.getElementById("update-banner");
+const updateText=document.getElementById("update-text");
+let updatedText=sectionNote.textContent;
 const fallback=Array.from(news.querySelectorAll("article.card")).map(card=>{
 const meta=card.querySelector(".muted")?.textContent||"";
 const link=card.querySelector("h3 a");
@@ -329,20 +342,63 @@ document.getElementById("clock").textContent=new Date().toLocaleString("ru-RU",{
 }
 clock();
 setInterval(clock,1000);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)clock()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){clock();load()}});
 window.addEventListener("focus",clock);
+document.getElementById("apply-update").addEventListener("click",()=>{
+if(!pendingArticles)return;
+articles=pendingArticles;
+currentSignature=pendingSignature;
+if(articles[0]?.date)updatedText=`Последняя новость: ${articles[0].date}`;
+pendingArticles=null;
+pendingSignature="";
+dismissedSignature="";
+updateBanner.hidden=true;
+visible=24;
+render();
+window.scrollTo(0,0);
+});
+document.getElementById("dismiss-update").addEventListener("click",()=>{
+dismissedSignature=pendingSignature;
+updateBanner.hidden=true;
+});
+function feedSignature(data){
+return data.map(a=>[a.link,a.stamp,a.title,a.desc,a.cat].join("|")).join("\n");
+}
 async function load(){
+if(loading)return;
+loading=true;
 try{
 const r=await fetch("./news.json",{cache:"no-store"});
 if(!r.ok)throw Error();
 const data=await r.json();
 if(!Array.isArray(data))throw Error();
-articles=data.filter(a=>a&&typeof a.title==="string");
+const fresh=data.filter(a=>a&&typeof a.title==="string");
+if(!fresh.length)throw Error();
+const signature=feedSignature(fresh);
+if(!hasLoadedFeed){
+articles=fresh;
+currentSignature=signature;
+if(articles[0]?.date)updatedText=`Последняя новость: ${articles[0].date}`;
+hasLoadedFeed=true;
 feedError=false;
-}catch{
-feedError=true;
-}
 render();
+}else if(signature===currentSignature){
+pendingArticles=null;
+pendingSignature="";
+updateBanner.hidden=true;
+}else{
+pendingArticles=fresh;
+pendingSignature=signature;
+const existing=new Set(articles.map(a=>a.link));
+const newCount=fresh.filter(a=>!existing.has(a.link)).length;
+updateText.textContent=newCount?`Новых новостей: ${newCount}`:"Лента обновилась";
+if(signature!==dismissedSignature)updateBanner.hidden=false;
+}
+}catch{
+if(!hasLoadedFeed){feedError=true;render()}
+}finally{
+loading=false;
+}
 }
 render();
 load();
