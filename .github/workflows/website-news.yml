@@ -1,6 +1,11 @@
 name: World News V8 Live Feed
 
 on:
+  push:
+    branches: ["main"]
+    paths:
+      - "site/**"
+      - ".github/workflows/website-news.yml"
   schedule:
     - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
@@ -29,7 +34,7 @@ jobs:
       - name: Collect news
         run: |
           python - <<'PY'
-          import json, time, calendar, re
+          import json, time, calendar, re, html
           import requests, feedparser
           from pathlib import Path
           from datetime import datetime
@@ -138,6 +143,34 @@ jobs:
           Path("site/news.json").write_text(
               json.dumps(result[:250],ensure_ascii=False),
               encoding="utf-8"
+          )
+          # Include recent headlines in the HTML response for visitors and crawlers.
+          page = Path("site/index.html")
+          markup = []
+          for article in result[:12]:
+              title = html.escape(article["title"])
+              link = html.escape(article["link"], quote=True)
+              category = html.escape(article["cat"])
+              source = html.escape(article["source"])
+              markup.append(
+                  f'<article class="card"><div class="content">'
+                  f'<div class="muted">{category} · {source}</div>'
+                  f'<h3><a href="{link}" rel="noopener noreferrer">{title}</a></h3>'
+                  f'</div></article>'
+              )
+          start, end = "<!-- static-news:start -->", "<!-- static-news:end -->"
+          text = page.read_text(encoding="utf-8")
+          if text.count(start) != 1 or text.count(end) != 1:
+              raise SystemExit("Static news markers missing")
+          text = text[:text.index(start) + len(start)] + "\n" + "\n".join(markup) + "\n" + text[text.index(end):]
+          page.write_text(text, encoding="utf-8")
+          Path("site/sitemap.xml").write_text(
+              '<?xml version="1.0" encoding="UTF-8"?>\n'
+              '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+              '  <url><loc>https://shaninsava-lab.github.io/publicnews-bot/</loc>'
+              f'<lastmod>{datetime.now(ZoneInfo("Europe/Moscow")).date()}</lastmod></url>\n'
+              '</urlset>\n',
+              encoding="utf-8",
           )
           print("Website news:",len(result[:250]))
           PY

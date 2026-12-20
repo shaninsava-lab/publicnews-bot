@@ -33,6 +33,7 @@ jobs:
           import requests, feedparser, edge_tts
           from PIL import Image, ImageDraw, ImageFont
           from bs4 import BeautifulSoup
+          from urllib.parse import urlsplit
 
           feeds = [
               ("Новости", "https://www.kommersant.ru/RSS/news.xml"),
@@ -122,6 +123,26 @@ jobs:
           big = ImageFont.truetype(path, 78)
           medium = ImageFont.truetype(path, 50)
           small = ImageFont.truetype(path, 32)
+          summary_font = ImageFont.truetype(path, 39)
+
+          def wrap(text, font, width, limit):
+              lines = []
+              line = ""
+              for word in text.split():
+                  candidate = (line + " " + word).strip()
+                  if d.textlength(candidate, font=font) > width and line:
+                      lines.append(line)
+                      line = word
+                  else:
+                      line = candidate
+              if line:
+                  lines.append(line)
+              visible = lines[:limit]
+              if len(lines) > limit and visible:
+                  while visible[-1] and d.textlength(visible[-1] + "…", font=font) > width:
+                      visible[-1] = visible[-1][:-1]
+                  visible[-1] += "…"
+              return visible
 
           d.rectangle((45,120,1035,250), fill="#c91e36")
           d.text((540,185), "WORLD NEWS", font=big, fill="white", anchor="mm")
@@ -133,24 +154,22 @@ jobs:
           d.text((540,630), "WN", font=big, fill="white", anchor="mm")
 
           d.rectangle((55,960,1025,1040), fill="#c91e36")
-          d.text((540,1000), cat.upper(), font=medium, fill="white", anchor="mm")
+          label = cat.upper()
+          while d.textlength(label, font=medium) > 900:
+              label = label[:-2] + "…"
+          d.text((540,1000), label, font=medium, fill="white", anchor="mm")
 
-          lines = []
-          line = ""
-          for word in title.split():
-              test = (line+" "+word).strip()
-              if d.textlength(test, font=medium)>950 and line:
-                  lines.append(line)
-                  line = word
-              else:
-                  line = test
-          if line:
-              lines.append(line)
-
-          y = 1100
-          for line in lines[:9]:
+          y = 1090
+          for line in wrap(title, medium, 950, 5):
               d.text((65,y), line, font=medium, fill="white")
               y += 68
+
+          y = max(1480, y + 20)
+          d.line((65,y-24,1015,y-24), fill="#527fae", width=3)
+          for line in wrap(desc, summary_font, 950, 3):
+              d.text((65,y), line, font=summary_font, fill="#d7e5f5")
+              y += 55
+          d.text((65,1685), "Источник: " + urlsplit(link).netloc, font=small, fill="#b6d0e8")
 
           d.rectangle((0,1730,1080,1920), fill="#c91e36")
           d.text((540,1790), "ГЛАВНОЕ О СОБЫТИЯХ", font=small, fill="white", anchor="mm")
