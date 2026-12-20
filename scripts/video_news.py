@@ -104,7 +104,8 @@ async def synthesize(text, rate="-15%"):
         try:
             Path("voice.mp3").unlink(missing_ok=True)
             Path("voice.jsonl").unlink(missing_ok=True)
-            await edge_tts.Communicate(text, "ru-RU-SvetlanaNeural", rate=rate).save(
+            await edge_tts.Communicate(text, "ru-RU-SvetlanaNeural", rate=rate,
+                                       boundary="WordBoundary").save(
                 "voice.mp3", "voice.jsonl")
             if (Path("voice.mp3").stat().st_size > 1000
                     and Path("voice.jsonl").stat().st_size > 0):
