@@ -180,7 +180,7 @@ jobs:
           for tag, value in (
               ("title", "WORLD NEWS — свежие новости"),
               ("link", "https://shaninsava-lab.github.io/publicnews-bot/"),
-              ("description", "Краткие новости со ссылками на первоисточники"),
+              ("description", "Новости с описаниями и ссылками на первоисточники"),
               ("language", "ru"),
               ("lastBuildDate", formatdate(usegmt=True)),
           ):

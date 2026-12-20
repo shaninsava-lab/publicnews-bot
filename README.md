@@ -1,6 +1,6 @@
 # WORLD NEWS — новости России и мира
 
-WORLD NEWS — бесплатная новостная лента с рубриками, краткими описаниями и ссылками на исходные публикации. Новости доступны на сайте и в Telegram.
+WORLD NEWS — бесплатная новостная лента с рубриками, описаниями и ссылками на исходные публикации. Новости доступны на сайте и в Telegram.
 
 - [Открыть WORLD NEWS](https://shaninsava-lab.github.io/publicnews-bot/)
 - [О проекте](https://shaninsava-lab.github.io/publicnews-bot/about.html)
