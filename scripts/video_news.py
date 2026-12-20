@@ -102,13 +102,65 @@ async def synthesize(text, rate="-15%"):
     import edge_tts
     for attempt in range(3):
         try:
-            await edge_tts.Communicate(text, "ru-RU-SvetlanaNeural", rate=rate).save("voice.mp3")
-            if Path("voice.mp3").stat().st_size > 1000:
+            Path("voice.mp3").unlink(missing_ok=True)
+            Path("voice.jsonl").unlink(missing_ok=True)
+            await edge_tts.Communicate(text, "ru-RU-SvetlanaNeural", rate=rate).save(
+                "voice.mp3", "voice.jsonl")
+            if (Path("voice.mp3").stat().st_size > 1000
+                    and Path("voice.jsonl").stat().st_size > 0):
                 return
         except Exception as exc:
             print("Female voice unavailable:", type(exc).__name__)
         await asyncio.sleep(3 * (attempt + 1))
     raise RuntimeError("Female narration failed after three attempts")
+
+
+def srt_time(seconds):
+    millis = round(seconds * 1000)
+    hours, remainder = divmod(millis, 3600000)
+    minutes, remainder = divmod(remainder, 60000)
+    seconds, millis = divmod(remainder, 1000)
+    return f"{hours:02}:{minutes:02}:{seconds:02},{millis:03}"
+
+
+def make_subtitles(metadata=Path("voice.jsonl"), output=Path("voice.srt")):
+    """Group speech word boundaries into short, readable captions."""
+    ticks_per_second = 10_000_000
+    boundaries = []
+    for line in metadata.read_text(encoding="utf-8").splitlines():
+        event = json.loads(line)
+        if event.get("type") == "WordBoundary" and event.get("text", "").strip():
+            boundaries.append((event["offset"] / ticks_per_second,
+                               (event["offset"] + event["duration"]) / ticks_per_second,
+                               event["text"].strip()))
+    if not boundaries:
+        raise RuntimeError("Voice service returned no word timings for subtitles")
+
+    cues, group = [], []
+    for word in boundaries:
+        candidate = " ".join(entry[2] for entry in group + [word])
+        if group and (len(group) >= 7 or len(candidate) > 48
+                      or word[1] - group[0][0] > 3.5):
+            cues.append(group)
+            group = []
+        group.append(word)
+        if len(group) >= 3 and word[2].endswith((".", "!", "?")):
+            cues.append(group)
+            group = []
+    if group:
+        cues.append(group)
+
+    lines = []
+    for index, group in enumerate(cues, 1):
+        start = max(0, group[0][0])
+        end = max(start + .25, group[-1][1])
+        # Leave a small reading window while avoiding overlap with the next cue.
+        if index < len(cues):
+            end = min(max(end, start + .55), cues[index][0][0] - .02)
+        text = " ".join(word[2] for word in group)
+        lines.append(f"{index}\n{srt_time(start)} --> {srt_time(end)}\n{text}\n")
+    output.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print("Timed subtitles:", len(cues), "captions")
 
 
 def wrap(draw, value, font, width, limit):
@@ -149,11 +201,7 @@ def make_slide(item, index, total):
     for line in wrap(draw, item["title"], large, 870, 6):
         draw.text((105, y), line, font=large, fill="white")
         y += 90
-    draw.line((105, 1410, 975, 1410), fill="#527fae", width=4)
-    y = 1470
-    for line in wrap(draw, words(item["summary"], 22), medium, 870, 3):
-        draw.text((105, y), line, font=medium, fill="#e0ebf7")
-        y += 75
+    draw.rounded_rectangle((60, 1435, 1020, 1695), radius=28, fill="#142a48")
     draw.rectangle((65, 1730, 1015, 1750), fill="#294361")
     draw.rectangle((65, 1730, 65 + round(950 * index / total), 1750), fill="#ff5369")
     draw.text((65, 1800), "Источник: " + item["source"], font=small, fill="#b6d0e8")
@@ -182,6 +230,9 @@ def render_video(stories, parts, audio_seconds):
     subprocess.run([
         "ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", "slides.txt",
         "-i", "voice.mp3", "-filter:a", "apad", "-t", f"{video_seconds:.2f}",
+        "-vf", "subtitles=voice.srt:force_style='FontName=DejaVu Sans,FontSize=48,"
+               "PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,Outline=2,"
+               "Shadow=0,Alignment=2,MarginL=100,MarginR=100,MarginV=310'",
         "-r", "15", "-c:v", "libx264", "-preset", "veryfast", "-crf", "26",
         "-c:a", "aac", "-b:a", "128k", "-pix_fmt", "yuv420p",
         "-movflags", "+faststart", "news.mp4",
@@ -227,6 +278,7 @@ def main():
     asyncio.run(synthesize(text, "-15%"))
     seconds = audio_duration()
     print("Narration:", len(stories), "stories,", len(text.split()), "words,", round(seconds, 1), "seconds")
+    make_subtitles()
     render_video(stories, parts, seconds)
     publish(stories)
     print("Video published at natural speaking pace")

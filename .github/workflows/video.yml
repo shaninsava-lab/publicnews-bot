@@ -34,6 +34,7 @@ jobs:
           name: World-News-Video
           path: |
             news.mp4
+            voice.srt
             source.txt
           if-no-files-found: ignore
           retention-days: 3
