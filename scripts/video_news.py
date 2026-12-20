@@ -100,20 +100,24 @@ def narration(stories):
 
 async def synthesize(text, rate="-15%"):
     import edge_tts
-    for attempt in range(3):
+    # The free voice service sometimes closes word-timing requests before audio.
+    # Sentence timing uses the same voice and gives us a caption fallback.
+    for attempt, boundary in enumerate(("WordBoundary", "SentenceBoundary",
+                                        "SentenceBoundary", "SentenceBoundary")):
         try:
             Path("voice.mp3").unlink(missing_ok=True)
             Path("voice.jsonl").unlink(missing_ok=True)
             await edge_tts.Communicate(text, "ru-RU-SvetlanaNeural", rate=rate,
-                                       boundary="WordBoundary").save(
+                                       boundary=boundary).save(
                 "voice.mp3", "voice.jsonl")
             if (Path("voice.mp3").stat().st_size > 1000
                     and Path("voice.jsonl").stat().st_size > 0):
+                print("Voice timing:", boundary)
                 return
         except Exception as exc:
             print("Female voice unavailable:", type(exc).__name__)
         await asyncio.sleep(3 * (attempt + 1))
-    raise RuntimeError("Female narration failed after three attempts")
+    raise RuntimeError("Female narration failed after four attempts")
 
 
 def srt_time(seconds):
@@ -127,25 +131,38 @@ def srt_time(seconds):
 def make_subtitles(metadata=Path("voice.jsonl"), output=Path("voice.srt")):
     """Group speech word boundaries into short, readable captions."""
     ticks_per_second = 10_000_000
-    boundaries = []
+    boundaries, sentences = [], []
     for line in metadata.read_text(encoding="utf-8").splitlines():
         event = json.loads(line)
-        if event.get("type") == "WordBoundary" and event.get("text", "").strip():
-            boundaries.append((event["offset"] / ticks_per_second,
-                               (event["offset"] + event["duration"]) / ticks_per_second,
-                               event["text"].strip()))
+        if event.get("text", "").strip() and event.get("type") in (
+                "WordBoundary", "SentenceBoundary"):
+            entry = (event["offset"] / ticks_per_second,
+                     (event["offset"] + event["duration"]) / ticks_per_second,
+                     event["text"].strip())
+            (boundaries if event["type"] == "WordBoundary" else sentences).append(entry)
     if not boundaries:
-        raise RuntimeError("Voice service returned no word timings for subtitles")
+        for start, end, sentence in sentences:
+            pieces = sentence.split()
+            weights = [max(1, len(piece)) for piece in pieces]
+            total = sum(weights)
+            elapsed = 0
+            for piece, weight in zip(pieces, weights):
+                word_start = start + (end - start) * elapsed / total
+                elapsed += weight
+                word_end = start + (end - start) * elapsed / total
+                boundaries.append((word_start, word_end, piece))
+    if not boundaries:
+        raise RuntimeError("Voice service returned no timings for subtitles")
 
     cues, group = [], []
     for word in boundaries:
         candidate = " ".join(entry[2] for entry in group + [word])
         if group and (len(group) >= 7 or len(candidate) > 48
-                      or word[1] - group[0][0] > 3.5):
+                      or (len(group) >= 3 and word[1] - group[0][0] > 3.5)):
             cues.append(group)
             group = []
         group.append(word)
-        if len(group) >= 3 and word[2].endswith((".", "!", "?")):
+        if word[2].endswith((".", "!", "?")):
             cues.append(group)
             group = []
     if group:
