@@ -1,4 +1,4 @@
-"""Publish an eight-story, two-minute WORLD NEWS video bulletin."""
+"""Publish a multi-story WORLD NEWS video at a natural speaking pace."""
 import asyncio
 import calendar
 import html
@@ -79,8 +79,8 @@ def narration(stories):
     parts = []
     for i, item in enumerate(stories, 1):
         prefix = "WORLD NEWS. Коротко о главном. " if i == 1 else "Далее. "
-        parts.append(prefix + f"Новость {i}. " + words(item["title"].rstrip(".!?"), 10)
-                     + ". " + words(item["summary"].rstrip(".!?"), 12)
+        parts.append(prefix + f"Новость {i}. " + item["title"].rstrip(".!?")
+                     + ". " + item["summary"].rstrip(".!?")
                      + ". Источник: " + item["source"] + ".")
     parts[-1] += " Это были главные новости. Подписывайтесь на WORLD NEWS."
     text = "\n\n".join(parts)
@@ -185,7 +185,7 @@ def publish(stories):
     links = [f'{i}. <a href="{html.escape(item["link"], quote=True)}">'
              f'{html.escape(words(item["title"], 8))}</a> — {html.escape(item["source"])}'
              for i, item in enumerate(stories, 1)]
-    caption = f"<b>🎬 WORLD NEWS | {len(stories)} новостей примерно за 2 минуты</b>\n\n" + "\n".join(links)
+    caption = f"<b>🎬 WORLD NEWS | {len(stories)} новостей</b>\n\n" + "\n".join(links)
     caption += "\n\n🌐 https://shaninsava-lab.github.io/publicnews-bot/"
     if len(re.sub(r"<[^>]+>", "", caption)) > 1024:
         raise RuntimeError("Telegram caption too long")
@@ -213,22 +213,13 @@ def main():
     if len(stories) < 5:
         print("Fewer than five distinct fresh stories; no video published")
         return
-    rate = "-15%"
-    while True:
-        text, parts = narration(stories)
-        asyncio.run(synthesize(text, rate))
-        seconds = audio_duration()
-        print("Narration:", len(stories), "stories,", len(text.split()), "words,", round(seconds, 1), "seconds at", rate)
-        if seconds > 132 and len(stories) > 5:
-            stories = stories[:-1]
-            continue
-        if seconds < 105 and rate != "-25%":
-            rate = "-25%"
-            continue
-        break
+    text, parts = narration(stories)
+    asyncio.run(synthesize(text, "-15%"))
+    seconds = audio_duration()
+    print("Narration:", len(stories), "stories,", len(text.split()), "words,", round(seconds, 1), "seconds")
     render_video(stories, parts, seconds)
     publish(stories)
-    print("Two-minute video published")
+    print("Video published at natural speaking pace")
 
 
 if __name__ == "__main__":
