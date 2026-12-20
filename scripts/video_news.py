@@ -1,7 +1,6 @@
 """Publish a multi-story WORLD NEWS video at a natural speaking pace."""
 import asyncio
 import calendar
-import html
 import json
 import os
 import re
@@ -257,23 +256,46 @@ def render_video(stories, parts, audio_seconds):
     ], check=True)
 
 
+def companion_text(stories):
+    blocks = [f'{i}. {item["category"]}: {item["title"]}\n'
+              f'{item["summary"]}\nИсточник: {item["source"]}\n{item["link"]}'
+              for i, item in enumerate(stories, 1)]
+    return (f'📰 WORLD NEWS | {len(stories)} новостей\n\n'
+            + '\n\n'.join(blocks)
+            + '\n\n🌐 https://shaninsava-lab.github.io/publicnews-bot/')
+
+
+def split_companion(message, limit=3800):
+    """Keep every headline and summary within Telegram's message size limit."""
+    chunks = []
+    while len(message) > limit:
+        cut = message.rfind('\n\n', 0, limit)
+        if cut < limit // 2:
+            cut = message.rfind(' ', 0, limit)
+        if cut <= 0:
+            cut = limit
+        chunks.append(message[:cut].rstrip())
+        message = message[cut:].lstrip()
+    if message:
+        chunks.append(message)
+    return chunks
+
+
 def publish(stories):
     import requests
-    links = [f'{i}. <a href="{html.escape(item["link"], quote=True)}">'
-             f'{html.escape(words(item["title"], 8))}</a> — {html.escape(item["source"])}'
-             for i, item in enumerate(stories, 1)]
-    caption = f"<b>🎬 WORLD NEWS | {len(stories)} новостей</b>\n\n" + "\n".join(links)
-    caption += "\n\n🌐 https://shaninsava-lab.github.io/publicnews-bot/"
-    if len(re.sub(r"<[^>]+>", "", caption)) > 1024:
-        raise RuntimeError("Telegram caption too long")
+    caption = (f'🎬 WORLD NEWS | {len(stories)} новостей\n'
+               'Полный текст и источники — в сообщении под видео.')
+    bulletin = companion_text(stories)
+    Path('bulletin.txt').write_text(bulletin + '\n', encoding='utf-8')
     token = os.environ["BOT_TOKEN"]
     with Path("news.mp4").open("rb") as video:
         response = requests.post(f"https://api.telegram.org/bot{token}/sendVideo",
                                  data={"chat_id": "@publicnewsworl", "caption": caption,
-                                       "parse_mode": "HTML", "supports_streaming": "true"},
+                                       "supports_streaming": "true"},
                                  files={"video": video}, timeout=150)
     response.raise_for_status()
-    if not response.json().get("ok"):
+    result = response.json()
+    if not result.get("ok"):
         raise RuntimeError("Telegram rejected video")
     previous = json.loads(HISTORY.read_text()) if HISTORY.exists() else []
     published = [entry for item in stories for entry in
@@ -282,6 +304,22 @@ def publish(stories):
                                   ensure_ascii=False), encoding="utf-8")
     Path("source.txt").write_text("\n".join(item["title"] + " — " + item["link"] for item in stories),
                                   encoding="utf-8")
+    reply_to = result.get('result', {}).get('message_id')
+    if not reply_to:
+        raise RuntimeError('Telegram did not return the video message ID')
+    for chunk in split_companion(bulletin):
+        text_response = requests.post(
+            f'https://api.telegram.org/bot{token}/sendMessage',
+            data={'chat_id': '@publicnewsworl', 'text': chunk,
+                  'reply_parameters': json.dumps({'message_id': reply_to}),
+                  'link_preview_options': json.dumps({'is_disabled': True})},
+            timeout=30)
+        text_response.raise_for_status()
+        text_result = text_response.json()
+        if not text_result.get('ok'):
+            raise RuntimeError('Telegram rejected the companion text')
+        reply_to = text_result.get('result', {}).get('message_id', reply_to)
+    print('Companion text published:', len(bulletin), 'characters')
 
 
 def main():

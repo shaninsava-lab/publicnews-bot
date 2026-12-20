@@ -35,6 +35,7 @@ jobs:
           path: |
             news.mp4
             voice.srt
+            bulletin.txt
             source.txt
           if-no-files-found: ignore
           retention-days: 3
