@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#142035">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <title>WORLD NEWS — свежие новости России и мира</title>
 <meta name="description" content="Свежие новости России и мира: экономика, технологии, наука, спорт и другие события. Лента WORLD NEWS обновляется в течение дня со ссылками на источники.">
 <link rel="canonical" href="https://shaninsava-lab.github.io/publicnews-bot/">
@@ -57,6 +59,10 @@ nav button.active{background:var(--red);color:white;border-color:var(--red)}
 .meta{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--muted);font-size:13px}
 .badge{display:inline-block;color:var(--text);background:var(--soft);border:1px solid var(--line);border-radius:99px;padding:4px 9px;font-size:12px;font-weight:700}
 .card-foot{margin-top:auto;padding-top:14px;border-top:1px solid var(--line)}
+.card-actions{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.card-actions .muted{min-width:0;overflow-wrap:anywhere}
+.save-btn{padding:7px 10px;white-space:nowrap;font-size:13px;background:var(--soft)}
+.save-btn[aria-pressed="true"]{border-color:var(--red);color:var(--text)}
 .content a{color:var(--text);text-decoration:none}
 .content a:hover{text-decoration:underline}
 .empty{padding:25px;background:var(--panel);border-radius:10px;border:1px solid var(--line)}
@@ -99,7 +105,7 @@ footer a:not(.button){color:var(--muted)}
 <h2>Рубрики</h2>
 <div class="topic-links"><!-- topic-links:start --><!-- topic-links:end --></div>
 </section>
-<div class="section-head"><h2>Последние новости</h2><p class="muted">Лента обновлена: <!-- updated:start -->ожидается обновление<!-- updated:end --></p></div>
+<div class="section-head"><h2 id="section-title">Последние новости</h2><p class="muted" id="section-note">Лента обновлена: <!-- updated:start -->ожидается обновление<!-- updated:end --></p></div>
 <div class="tools"><div class="search-wrap"><input class="search" id="search" type="search" placeholder="Поиск по заголовкам и описаниям" aria-label="Поиск новостей"><button class="clear" id="clear-search" type="button" aria-label="Очистить поиск" hidden>✕</button></div><p class="muted" id="status" role="status" aria-live="polite"></p></div>
 <div class="grid" id="news"><!-- static-news:start --><!-- static-news:end --></div>
 <div class="more-wrap"><button id="more" type="button" hidden>Показать ещё</button></div>
@@ -112,7 +118,7 @@ footer a:not(.button){color:var(--muted)}
 <p>© <span id="year"></span> WORLD NEWS</p>
 </footer>
 <script>
-const categories=["Все","Россия","Мир","Политика","Экономика","Крипта","ИИ","Технологии","Спорт","Наука","Происшествия","ШоуБизнес","Игры"];
+const categories=["Все","Сохранённое","Россия","Мир","Политика","Экономика","Крипта","ИИ","Технологии","Спорт","Наука","Происшествия","ШоуБизнес","Игры"];
 const colors={"Россия":"#285db0","Мир":"#186ba5","Крипта":"#9b6b13","ИИ":"#7044bd","Экономика":"#167c63","Спорт":"#23864d","Технологии":"#187e99"};
 let selected="Все";
 let visible=24;
@@ -123,12 +129,21 @@ const search=document.getElementById("search");
 const status=document.getElementById("status");
 const more=document.getElementById("more");
 const clearSearch=document.getElementById("clear-search");
+const sectionTitle=document.getElementById("section-title");
+const sectionNote=document.getElementById("section-note");
+const updatedText=sectionNote.textContent;
 const fallback=Array.from(news.querySelectorAll("article.card")).map(card=>{
 const meta=card.querySelector(".muted")?.textContent||"";
 const link=card.querySelector("h3 a");
 return {title:link?.textContent||"",link:link?.href||"",cat:card.dataset.cat||meta.split(" · ")[0]||"Мир",source:card.dataset.source||meta.split(" · ")[1]||"",desc:card.querySelector("p")?.textContent||"",date:card.querySelector("time")?.textContent||"",stamp:Number(card.dataset.stamp)||0};
 }).filter(a=>a.title);
 let articles=fallback;
+let saved=[];
+try{
+const stored=JSON.parse(localStorage.getItem("worldnews-saved-v1")||"[]");
+if(Array.isArray(stored))saved=stored.filter(a=>a&&typeof a.title==="string"&&typeof a.link==="string"&&safeURL(a.link)).slice(0,100);
+}catch{}
+let savedNav;
 function el(tag,text,cls){
 const e=document.createElement(tag);
 if(text)e.textContent=text;
@@ -143,6 +158,7 @@ return ["http:","https:"].includes(u.protocol)?u.href:null;
 }
 categories.forEach(cat=>{
 const b=el("button",cat);
+if(cat==="Сохранённое"){savedNav=b;b.textContent=`Сохранённое (${saved.length})`}
 b.classList.toggle("active",cat===selected);
 b.setAttribute("aria-pressed",String(cat===selected));
 b.onclick=()=>{
@@ -157,11 +173,16 @@ function render(){
 news.replaceChildren();
 const q=search.value.toLowerCase().trim();
 clearSearch.hidden=!search.value;
-const filtered=articles.filter(a=>(selected==="Все"||a.cat===selected)&&((a.title||"")+" "+(a.desc||"")+" "+(a.source||"")).toLowerCase().includes(q));
-status.textContent=feedError?(articles.length?"Показываем сохранённые новости":"Лента временно недоступна"):`Показано ${Math.min(filtered.length,visible)} из ${filtered.length}`;
+const showingSaved=selected==="Сохранённое";
+sectionTitle.textContent=showingSaved?"Сохранённые новости":"Последние новости";
+sectionNote.textContent=showingSaved?"Хранятся в этом браузере":updatedText;
+const source=showingSaved?saved:articles;
+const filtered=source.filter(a=>(selected==="Все"||showingSaved||a.cat===selected)&&((a.title||"")+" "+(a.desc||"")+" "+(a.source||"")).toLowerCase().includes(q));
+status.textContent=feedError&&!showingSaved?(articles.length?"Показываем сохранённые новости":"Лента временно недоступна"):`Показано ${Math.min(filtered.length,visible)} из ${filtered.length}`;
 more.hidden=filtered.length<=visible;
 if(!filtered.length){
-news.append(el("div",articles.length?"По вашему запросу новостей нет. Попробуйте другую рубрику или слово.":"Новостная лента пока подключается. Читайте свежие новости в нашем Telegram.","empty"));
+const message=showingSaved&&!saved.length?"Пока ничего не сохранено. Нажмите «Сохранить» у интересной новости.":source.length?"По вашему запросу новостей нет. Попробуйте другую рубрику или слово.":"Новостная лента пока подключается. Читайте свежие новости в нашем Telegram.";
+news.append(el("div",message,"empty"));
 return;
 }
 const fragment=document.createDocumentFragment();
@@ -184,7 +205,27 @@ h.append(link);
 }else{h.textContent=a.title}
 content.append(h);
 if(a.desc)content.append(el("p",a.desc));
-if(a.source)content.append(el("div","Источник: "+a.source,"muted card-foot"));
+const foot=el("div","","card-foot card-actions");
+foot.append(el("span",a.source?"Источник: "+a.source:"","muted"));
+const isSaved=saved.some(item=>item.link===a.link);
+const save=el("button",isSaved?"Сохранено":"Сохранить","save-btn");
+save.type="button";
+save.setAttribute("aria-label",`${isSaved?"Убрать из сохранённого":"Сохранить новость"}: ${a.title}`);
+save.setAttribute("aria-pressed",String(isSaved));
+save.addEventListener("click",()=>{
+const exists=saved.some(item=>item.link===a.link);
+saved=exists?saved.filter(item=>item.link!==a.link):[{title:a.title,link:a.link,cat:a.cat,source:a.source,desc:a.desc,date:a.date,stamp:a.stamp},...saved].slice(0,100);
+try{localStorage.setItem("worldnews-saved-v1",JSON.stringify(saved))}catch{}
+savedNav.textContent=`Сохранённое (${saved.length})`;
+if(showingSaved)render();
+else{
+save.textContent=exists?"Сохранить":"Сохранено";
+save.setAttribute("aria-pressed",String(!exists));
+save.setAttribute("aria-label",`${exists?"Сохранить новость":"Убрать из сохранённого"}: ${a.title}`);
+}
+});
+if(url)foot.append(save);
+content.append(foot);
 card.append(content);
 fragment.append(card);
 });
