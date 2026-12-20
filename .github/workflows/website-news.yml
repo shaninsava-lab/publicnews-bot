@@ -102,12 +102,12 @@ jobs:
                       stamp = calendar.timegm(date)
                       if not 0 <= time.time()-stamp < 172800:
                           continue
-                      desc = clean(item.get("summary"))
+                      desc = clean(item.get("summary") or item.get("description"))
                       if desc.startswith(title):
                           desc = desc[len(title):].strip(" .:-")
                       words = desc.split()
-                      desc = " ".join(words[:25])
-                      if len(words)>25:
+                      desc = " ".join(words[:80])
+                      if len(words)>80:
                           desc += "…"
                       result.append({
                           "title":title,
@@ -141,6 +141,35 @@ jobs:
               seen_titles.add(title)
               seen_links.add(a["link"])
               result.append(a)
+
+          def page_description(article):
+              if article["desc"]:
+                  return article
+              try:
+                  with requests.get(article["link"], timeout=6, stream=True,
+                                    headers={"User-Agent":"WORLD NEWS/1.0"}) as response:
+                      response.raise_for_status()
+                      chunks=[]
+                      total=0
+                      for chunk in response.iter_content(65536):
+                          chunks.append(chunk)
+                          total+=len(chunk)
+                          if total>=350000:
+                              break
+                  soup=BeautifulSoup(b"".join(chunks), "html.parser")
+                  for selector in ('meta[name="description"]', 'meta[property="og:description"]'):
+                      tag=soup.select_one(selector)
+                      desc=clean(tag.get("content")) if tag else ""
+                      if len(desc.split())>=8 and desc!=article["title"]:
+                          words=desc.split()
+                          article["desc"]=" ".join(words[:80])+("…" if len(words)>80 else "")
+                          break
+              except Exception:
+                  pass
+              return article
+
+          with ThreadPoolExecutor(max_workers=8) as pool:
+              result=list(pool.map(page_description, result[:250]))
 
           Path("site/news.json").write_text(
               json.dumps(result[:250],ensure_ascii=False),
@@ -220,7 +249,7 @@ jobs:
                       '<h2><a href="'+html.escape(a["link"],quote=True)
                       +'" target="_blank" rel="noopener noreferrer">'
                       +html.escape(a["title"][:250])+'</a></h2><p>'
-                      +html.escape(a["desc"][:250])+'</p><small>Источник: '
+                      +html.escape(a["desc"])+'</p><small>Источник: '
                       +html.escape(a["source"])+"</small></article>"
                   )
               document = (
