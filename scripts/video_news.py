@@ -21,7 +21,6 @@ FEEDS = [
     ("Криптовалюты", "ForkLog", "https://forklog.com/feed"),
 ]
 HISTORY = Path("video_history.json")
-TARGET_SECONDS = 120
 
 
 def collect(feed):
@@ -79,23 +78,23 @@ def words(value, limit):
 def narration(stories):
     parts = []
     for i, item in enumerate(stories, 1):
-        prefix = "WORLD NEWS. Коротко о главном. " if i == 1 else ""
-        parts.append(prefix + f"Новость {i}. " + words(item["title"].rstrip(".!?"), 15)
-                     + ". " + words(item["summary"].rstrip(".!?"), 22)
+        prefix = "WORLD NEWS. Коротко о главном. " if i == 1 else "Далее. "
+        parts.append(prefix + f"Новость {i}. " + words(item["title"].rstrip(".!?"), 10)
+                     + ". " + words(item["summary"].rstrip(".!?"), 12)
                      + ". Источник: " + item["source"] + ".")
     parts[-1] += " Это были главные новости. Подписывайтесь на WORLD NEWS."
-    text = " ".join(parts)
+    text = "\n\n".join(parts)
     for short, full in (("ИИ", "искусственный интеллект"), ("США", "Соединённые Штаты Америки"),
                         ("BTC", "биткоин"), ("ETH", "эфириум")):
         text = re.sub(r"\b" + short + r"\b", full, text)
     return text, parts
 
 
-async def synthesize(text):
+async def synthesize(text, rate="-15%"):
     import edge_tts
     for attempt in range(3):
         try:
-            await edge_tts.Communicate(text, "ru-RU-SvetlanaNeural", rate="-5%").save("voice.mp3")
+            await edge_tts.Communicate(text, "ru-RU-SvetlanaNeural", rate=rate).save("voice.mp3")
             if Path("voice.mp3").stat().st_size > 1000:
                 return
         except Exception as exc:
@@ -147,6 +146,8 @@ def make_slide(item, index, total):
     for line in wrap(draw, words(item["summary"], 22), medium, 870, 3):
         draw.text((105, y), line, font=medium, fill="#e0ebf7")
         y += 75
+    draw.rectangle((65, 1730, 1015, 1750), fill="#294361")
+    draw.rectangle((65, 1730, 65 + round(950 * index / total), 1750), fill="#ff5369")
     draw.text((65, 1800), "Источник: " + item["source"], font=small, fill="#b6d0e8")
     draw.text((65, 1860), "@publicnewsworl", font=small, fill="white")
     path = Path(f"slide-{index:02d}.png")
@@ -154,23 +155,25 @@ def make_slide(item, index, total):
     return path
 
 
-def render_video(stories, parts):
+def audio_duration():
     probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
                             "-of", "default=noprint_wrappers=1:nokey=1", "voice.mp3"],
                            check=True, capture_output=True, text=True)
-    audio_seconds = float(probe.stdout.strip())
-    speed = audio_seconds / TARGET_SECONDS
-    if not 0.5 <= speed <= 2:
-        raise RuntimeError(f"Narration duration outside useful range: {audio_seconds:.1f}s")
+    return float(probe.stdout.strip())
+
+
+def render_video(stories, parts, audio_seconds):
+    # Preserve the presenter's natural pace; the finished clip follows the voice.
+    video_seconds = audio_seconds + 2
     total_weight = sum(len(part) for part in parts)
     slides = [make_slide(item, i, len(stories)) for i, item in enumerate(stories, 1)]
     with Path("slides.txt").open("w", encoding="utf-8") as playlist:
         for slide, part in zip(slides, parts):
-            playlist.write(f"file '{slide}'\nduration {TARGET_SECONDS * len(part) / total_weight:.3f}\n")
+            playlist.write(f"file '{slide}'\nduration {video_seconds * len(part) / total_weight:.3f}\n")
         playlist.write(f"file '{slides[-1]}'\n")
     subprocess.run([
         "ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", "slides.txt",
-        "-i", "voice.mp3", "-filter:a", f"atempo={speed:.5f},apad", "-t", str(TARGET_SECONDS),
+        "-i", "voice.mp3", "-filter:a", "apad", "-t", f"{video_seconds:.2f}",
         "-r", "15", "-c:v", "libx264", "-preset", "veryfast", "-crf", "26",
         "-c:a", "aac", "-b:a", "128k", "-pix_fmt", "yuv420p",
         "-movflags", "+faststart", "news.mp4",
@@ -182,7 +185,7 @@ def publish(stories):
     links = [f'{i}. <a href="{html.escape(item["link"], quote=True)}">'
              f'{html.escape(words(item["title"], 8))}</a> — {html.escape(item["source"])}'
              for i, item in enumerate(stories, 1)]
-    caption = "<b>🎬 WORLD NEWS | Главное за 2 минуты</b>\n\n" + "\n".join(links)
+    caption = f"<b>🎬 WORLD NEWS | {len(stories)} новостей примерно за 2 минуты</b>\n\n" + "\n".join(links)
     caption += "\n\n🌐 https://shaninsava-lab.github.io/publicnews-bot/"
     if len(re.sub(r"<[^>]+>", "", caption)) > 1024:
         raise RuntimeError("Telegram caption too long")
@@ -210,10 +213,20 @@ def main():
     if len(stories) < 5:
         print("Fewer than five distinct fresh stories; no video published")
         return
-    text, parts = narration(stories)
-    print("Video stories:", len(stories), "narration words:", len(text.split()))
-    asyncio.run(synthesize(text))
-    render_video(stories, parts)
+    rate = "-15%"
+    while True:
+        text, parts = narration(stories)
+        asyncio.run(synthesize(text, rate))
+        seconds = audio_duration()
+        print("Narration:", len(stories), "stories,", len(text.split()), "words,", round(seconds, 1), "seconds at", rate)
+        if seconds > 132 and len(stories) > 5:
+            stories = stories[:-1]
+            continue
+        if seconds < 105 and rate != "-25%":
+            rate = "-25%"
+            continue
+        break
+    render_video(stories, parts, seconds)
     publish(stories)
     print("Two-minute video published")
 
