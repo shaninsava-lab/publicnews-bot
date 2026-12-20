@@ -213,12 +213,15 @@ jobs:
               topic_links.append(f'<a href="./topics/{slug}.html">{title}</a>')
               sitemap_urls.append(url)
               cards = []
-              for a in items:
+              for index, a in enumerate(items, 1):
                   cards.append(
-                      '<article><h2><a href="'+html.escape(a["link"],quote=True)+'">'
+                      '<article class="story"><div class="story-meta"><span class="story-no">'
+                      +f'{index:02d}'+'</span><time>'+html.escape(a["date"])+'</time></div>'
+                      '<h2><a href="'+html.escape(a["link"],quote=True)
+                      +'" target="_blank" rel="noopener noreferrer">'
                       +html.escape(a["title"][:250])+'</a></h2><p>'
-                      +html.escape(a["desc"][:250])+'</p><small>'
-                      +html.escape(a["source"]+' · '+a["date"])+'</small></article>'
+                      +html.escape(a["desc"][:250])+'</p><small>Источник: '
+                      +html.escape(a["source"])+"</small></article>"
                   )
               document = (
                   '<!doctype html><html lang="ru"><head><meta charset="utf-8">'
@@ -227,13 +230,15 @@ jobs:
                   '<meta name="description" content="Свежие новости рубрики '+title
                   +' на WORLD NEWS. Заголовки и краткие описания со ссылками на источники.">'
                   '<link rel="canonical" href="'+url+'">'
-                  '<style>body{font:17px/1.6 Arial,sans-serif;background:#090f1b;color:#f5f7fa;'
-                  'max-width:900px;margin:auto;padding:24px}a{color:#8cc9ff}article{padding:18px 0;'
-                  'border-bottom:1px solid #29384e}h1{font-size:38px}h2{font-size:22px}'
-                  'small{color:#a3b4cc}</style></head><body>'
-                  '<p><a href="../">← Все новости WORLD NEWS</a></p><h1>'+title+'</h1>'
-                  '<p>Свежие сообщения по теме. Откройте источник, чтобы прочитать материал полностью.</p>'
-                  +''.join(cards)+'<p><a href="../">Все рубрики</a></p></body></html>'
+                  '<link rel="icon" type="image/svg+xml" href="../favicon.svg">'
+                  '<link rel="stylesheet" href="../topic.css"></head><body>'
+                  '<header><div class="wrap top"><a class="brand" href="../">WORLD <span>NEWS.</span></a>'
+                  '<a class="back" href="../">← Все новости</a></div></header>'
+                  '<main class="wrap"><div class="kicker">Рубрика / WORLD NEWS</div><h1>'+title+'</h1>'
+                  '<p class="intro">Свежие сообщения по теме. Откройте источник, чтобы прочитать материал полностью.</p>'
+                  '<div class="stories">'+''.join(cards)+'</div></main>'
+                  '<footer><div class="wrap">WORLD NEWS · <a href="../">Вернуться ко всем новостям</a></div></footer>'
+                  '</body></html>'
               )
               (topic_dir / (slug + ".html")).write_text(document, encoding="utf-8")
 

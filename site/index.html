@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#142035">
+<meta name="theme-color" content="#111d30">
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <title>WORLD NEWS — свежие новости России и мира</title>
 <meta name="description" content="Свежие новости России и мира: экономика, технологии, наука, спорт и другие события. Лента WORLD NEWS обновляется в течение дня со ссылками на источники.">
@@ -17,105 +17,138 @@
 <meta property="og:description" content="Новости России и мира со ссылками на источники. Лента обновляется в течение дня.">
 <meta property="og:url" content="https://shaninsava-lab.github.io/publicnews-bot/">
 <style>
-:root{--bg:#090f1b;--panel:#142035;--text:#f5f7fa;--muted:#a3b4cc;--line:#29384e;--red:#df203d;--soft:#101b2e}
-body.light{--bg:#f0f3f8;--panel:#fff;--text:#142035;--muted:#52647a;--line:#dce3ed;--soft:#e8edf5}
+:root{--bg:#0b1220;--panel:#111d30;--text:#f5f3ed;--muted:#a8b5c7;--line:#2b3b52;--red:#ee4050;--soft:#1b2b43;--glow:#203b58}
+body.light{--bg:#f5f2ea;--panel:#fffefa;--text:#172133;--muted:#5d6b7c;--line:#d9dce1;--red:#c82c42;--soft:#f0f0ec;--glow:#e5eaf0}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif;line-height:1.5}
-header{position:sticky;top:0;z-index:10;background:var(--panel);border-bottom:1px solid var(--line)}
-.wrap{max-width:1200px;margin:auto;padding:18px}
-.top{display:flex;align-items:center;gap:12px}
-.logo{background:var(--red);color:white;padding:10px;border-radius:5px;font-size:25px;font-weight:900}
-.brand{font-size:24px;font-weight:900}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 Arial,Helvetica,sans-serif}
+a{color:inherit}
+button{font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #82c5ff;outline-offset:3px}
+[hidden]{display:none!important}
+.wrap{max-width:1280px;margin:auto;padding:0 28px}
 .muted{color:var(--muted);font-size:13px}
-.spacer{flex:1}
-button,.button{padding:11px 15px;border-radius:6px;font-weight:bold;cursor:pointer;text-decoration:none}
-button{border:1px solid var(--line);background:var(--panel);color:var(--text)}
-.button{display:inline-block;background:var(--red);color:white;border:0}
-button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #73baff;outline-offset:3px}
-nav{display:flex;gap:8px;overflow:auto;padding-top:18px}
-nav button{white-space:nowrap}
-nav button.active{background:var(--red);color:white;border-color:var(--red)}
-.hero{position:relative;overflow:hidden;background:linear-gradient(120deg,#101b30,#205383);border-radius:14px;padding:34px 28px;margin:12px 0 25px;color:white}
-.hero:after{content:"";position:absolute;right:-70px;top:-80px;width:330px;height:330px;border:2px solid #ffffff22;border-radius:50%;box-shadow:0 0 0 35px #ffffff09,0 0 0 70px #ffffff09;pointer-events:none}
-.hero h1{font-size:clamp(32px,5vw,54px);line-height:1.1;margin:18px 0}
-.hero p{color:#d0e1f3;max-width:550px}
-.tag{background:var(--red);color:white;padding:6px 12px;font-size:12px;font-weight:bold;border-radius:3px}
-.section-head{display:flex;align-items:end;justify-content:space-between;gap:16px;margin-top:28px}
-.section-head h2{font-size:clamp(26px,3vw,36px);margin:0}
-.section-head p{margin:0 0 5px}
-.tools{display:flex;align-items:center;gap:18px;margin:20px 0}
-.search-wrap{display:flex;align-items:center;flex:1;max-width:640px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
-.search{width:100%;min-width:0;padding:14px;background:transparent;color:var(--text);border:0;font-size:16px}
+.eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
+header{border-bottom:1px solid var(--line);background:var(--panel)}
+.utility,.masthead,.nav-row{display:flex;align-items:center;justify-content:space-between;gap:20px}
+.utility{min-height:42px;border-bottom:1px solid var(--line);font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.utility-left,.utility-links{display:flex;align-items:center;gap:20px}
+.utility-links a{text-decoration:none}
+.utility-links a:hover{color:var(--text)}
+.live{color:var(--red);display:flex;align-items:center;gap:8px}
+.live:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 0 4px #ee405027}
+.masthead{padding:26px 0 24px;align-items:end}
+.brand{margin:0;font:900 clamp(46px,7.7vw,108px)/.82 Arial,Helvetica,sans-serif;letter-spacing:-.085em}
+.brand span{display:block}
+.brand span:last-child{color:var(--red)}
+.brand-dot{display:inline!important;color:var(--text)}
+.masthead-right{text-align:right;max-width:270px}
+.masthead-right p{margin:0 0 13px;color:var(--muted)}
+.edition{font-weight:800;letter-spacing:.1em;text-transform:uppercase;font-size:11px}
+.nav-shell{border-top:1px solid var(--line)}
+.nav-row{min-width:0}
+nav{display:flex;gap:4px;overflow:auto;scrollbar-width:thin;min-width:0;flex:1}
+nav button{flex:none;white-space:nowrap;padding:14px 11px;background:none;border:0;border-bottom:3px solid transparent;color:var(--muted);font-size:13px;font-weight:800}
+nav button:hover{color:var(--text)}
+nav button.active{color:var(--text);border-color:var(--red)}
+.theme{flex:none;width:38px;height:38px;border:1px solid var(--line);background:var(--soft);color:var(--text);border-radius:50%}
+main{padding-top:26px!important}
+.cover-label{display:flex;align-items:center;gap:12px;margin:0 0 12px;color:var(--muted)}
+.cover-label:after{content:"";height:1px;flex:1;background:var(--line)}
+.feature{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,.8fr);gap:12px;min-height:450px}
+.feature.single{grid-template-columns:1fr}
+.feature-main{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;min-width:0;padding:28px 34px;background:linear-gradient(125deg,#15283f 2%,#1b4563 62%,#843d50 150%);color:#fff}
+.feature-main:before{content:"";position:absolute;right:-130px;top:-120px;width:480px;height:480px;border:1px solid #ffffff36;border-radius:50%;box-shadow:0 0 0 47px #ffffff0b,0 0 0 98px #ffffff0a,0 0 0 150px #ffffff08;pointer-events:none}
+.feature-main:after{content:"";position:absolute;right:45px;top:38px;width:200px;height:200px;border:1px solid #ffffff24;border-radius:50%;transform:rotate(-24deg) scaleX(.42);pointer-events:none}
+.feature-kicker,.feature-copy{position:relative;z-index:1}
+.feature-kicker{display:flex;align-items:center;gap:12px;font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
+.feature-kicker:before{content:"";width:24px;height:3px;background:var(--red)}
+.feature-copy{max-width:760px}
+.feature-category{display:inline-block;margin-bottom:16px;color:#fff;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+.feature-copy h2{margin:0;font:700 clamp(30px,3.8vw,57px)/1.08 Georgia,'Times New Roman',serif;letter-spacing:-.035em;overflow-wrap:anywhere}
+.feature-copy h2 a{text-decoration:none}
+.feature-copy h2 a:hover{text-decoration:underline;text-decoration-color:var(--red)}
+.feature-copy p{max-width:680px;margin:17px 0 20px;color:#dce7ee;font-size:16px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.feature-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #ffffff45;padding-top:13px;color:#dce7ee;font-size:12px}
+.feature-side{display:flex;flex-direction:column;min-width:0;background:var(--panel);border:1px solid var(--line)}
+.feature-side-head{padding:18px 22px;border-bottom:1px solid var(--line);color:var(--red)}
+.feature-side-item{display:flex;flex-direction:column;flex:1;min-height:0;padding:21px 22px;border-bottom:1px solid var(--line)}
+.feature-side-item:last-child{border:0}
+.feature-side-item .number{color:var(--red);font-size:11px;font-weight:900;letter-spacing:.15em}
+.feature-side-item h3{margin:10px 0 14px;font:700 clamp(19px,1.8vw,24px)/1.23 Georgia,'Times New Roman',serif;overflow-wrap:anywhere}
+.feature-side-item h3 a{text-decoration:none}
+.feature-side-item h3 a:hover{text-decoration:underline}
+.feature-side-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;color:var(--muted);font-size:12px}
+.feature-side-foot span{min-width:0;overflow-wrap:anywhere}
+.section-head{display:flex;align-items:end;justify-content:space-between;gap:18px;margin-top:54px;border-top:2px solid var(--text);padding-top:18px}
+.section-head h2{font:700 clamp(31px,4vw,50px)/1 Georgia,'Times New Roman',serif;letter-spacing:-.04em;margin:0}
+.section-head p{margin:0 0 3px}
+.tools{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:24px 0 18px}
+.search-wrap{display:flex;align-items:center;flex:1;max-width:610px;background:var(--panel);border:1px solid var(--line)}
+.search-wrap:before{content:"⌕";padding-left:16px;color:var(--muted);font-size:26px;line-height:1}
+.search{width:100%;min-width:0;padding:13px;background:transparent;color:var(--text);border:0;font-size:15px}
 .search:focus{outline:0}
-.search-wrap:focus-within{outline:3px solid #73baff}
-.clear{border:0;margin-right:5px;padding:9px 11px}
-.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.card{--accent:#385b87;min-width:0;background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
-.card.lead{grid-column:span 2;background:linear-gradient(130deg,var(--panel),var(--soft))}
-.content{padding:20px;display:flex;flex-direction:column;flex:1}
-.content h3{font-size:19px;line-height:1.32;margin:12px 0;overflow-wrap:anywhere}
-.card.lead h3{font-size:clamp(22px,2.7vw,32px)}
-.content p{margin:0 0 18px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.meta{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--muted);font-size:13px}
-.badge{display:inline-block;color:var(--text);background:var(--soft);border:1px solid var(--line);border-radius:99px;padding:4px 9px;font-size:12px;font-weight:700}
+.search-wrap:focus-within{outline:2px solid #82c5ff}
+.clear{border:0;background:transparent;color:var(--text);padding:8px 12px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.card{--accent:#4a7190;min-width:0;min-height:290px;background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);display:flex;flex-direction:column;transition:transform .15s ease,border-color .15s ease}
+.card:hover{transform:translateY(-3px);border-color:var(--accent)}
+.card.lead{grid-column:span 2;min-height:330px}
+.content{padding:22px;display:flex;flex-direction:column;flex:1}
+.content h3{font:700 clamp(20px,1.8vw,25px)/1.24 Georgia,'Times New Roman',serif;margin:17px 0 12px;overflow-wrap:anywhere}
+.card.lead h3{font-size:clamp(25px,2.6vw,34px)}
+.content p{margin:0 0 18px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:14px}
+.meta{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--muted);font-size:11px}
+.badge{color:var(--accent);font-size:11px;font-weight:900;letter-spacing:.1em;text-transform:uppercase}
 .card-foot{margin-top:auto;padding-top:14px;border-top:1px solid var(--line)}
 .card-actions{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .card-actions .muted{min-width:0;overflow-wrap:anywhere}
-.save-btn{padding:7px 10px;white-space:nowrap;font-size:13px;background:var(--soft)}
-.save-btn[aria-pressed="true"]{border-color:var(--red);color:var(--text)}
-.content a{color:var(--text);text-decoration:none}
-.content a:hover{text-decoration:underline}
-.empty{padding:25px;background:var(--panel);border-radius:10px;border:1px solid var(--line)}
-.more-wrap{text-align:center;margin:28px 0 8px}
-.more-wrap button{padding:13px 24px}
+.save-btn{padding:7px 10px;white-space:nowrap;font-size:12px;font-weight:800;background:transparent;color:inherit;border:1px solid currentColor}
+.save-btn[aria-pressed="true"]{color:var(--red)}
+.feature-main .save-btn{color:#fff;border-color:#ffffff80}
+.feature-main .save-btn[aria-pressed="true"]{color:#fff;background:#ffffff30}
+.content a{text-decoration:none}
+.content a:hover{text-decoration:underline;text-decoration-color:var(--red)}
+.empty{grid-column:1/-1;padding:35px;background:var(--panel);border:1px solid var(--line)}
+.more-wrap{text-align:center;margin:30px 0 8px}
+.more-wrap button{padding:13px 26px;background:transparent;border:1px solid var(--line);color:var(--text);font-weight:800}
 .more-wrap button:hover{border-color:var(--red)}
-.topic-links{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 26px}
-.topic-links a{color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 13px;text-decoration:none}
-.topic-links a:hover{text-decoration:underline}
-footer{margin-top:40px;padding:30px;text-align:center;border-top:1px solid var(--line);color:var(--muted)}
-footer a:not(.button){color:var(--muted)}
-@media(max-width:800px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:600px){.grid{grid-template-columns:1fr}.card.lead{grid-column:span 1}.brand{font-size:18px}.wrap{padding:13px}.hero{padding:26px 20px}.section-head{display:block}.section-head p{margin-top:8px}.tools{display:block}.tools #status{margin:10px 0 0}.content{padding:17px}}
+footer{margin-top:74px;border-top:1px solid var(--line);background:var(--panel)}
+.footer-top{display:grid;grid-template-columns:minmax(190px,1fr) 2fr;gap:40px;padding-top:40px;padding-bottom:35px}
+.footer-brand{font-size:27px;font-weight:900;letter-spacing:-.06em;line-height:1}
+.footer-brand span{color:var(--red)}
+.footer-top p{color:var(--muted);font-size:13px;max-width:250px}
+.footer-links{display:flex;flex-wrap:wrap;gap:12px 25px;margin-top:18px;font-size:13px}
+.footer-links a,.topic-links a{color:var(--muted);text-decoration:none}
+.footer-links a:hover,.topic-links a:hover{color:var(--text);text-decoration:underline}
+.topic-links{display:flex;flex-wrap:wrap;gap:9px 19px;margin-top:12px;font-size:13px}
+.footer-bottom{border-top:1px solid var(--line);padding-top:16px;padding-bottom:22px;color:var(--muted);font-size:12px}
+@media(max-width:950px){.feature{grid-template-columns:1fr}.feature-main{min-height:405px}.feature-side{display:grid;grid-template-columns:repeat(2,1fr)}.feature-side-head{grid-column:1/-1}.feature-side-item:first-of-type{border-right:1px solid var(--line)}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.wrap{padding-left:16px;padding-right:16px}.utility-links{display:none}.utility{font-size:10px}.masthead{padding:21px 0}.brand{font-size:clamp(47px,12vw,72px)}.masthead-right{max-width:130px;font-size:12px}.masthead-right p{display:none}.edition{font-size:10px}.feature-main{min-height:390px;padding:25px 22px}.feature-copy h2{font-size:clamp(29px,8vw,44px)}.feature-side{display:block}.feature-side-item{min-height:175px}.feature-side-item:first-of-type{border-right:0}.grid{grid-template-columns:1fr}.card.lead{grid-column:auto}.card{min-height:240px}.section-head{display:block;margin-top:40px}.section-head p{margin-top:10px}.tools{display:block}.tools #status{margin:11px 0 0}.footer-top{grid-template-columns:1fr;gap:20px}.feature-foot{align-items:flex-start;flex-direction:column}}
+@media(prefers-reduced-motion:reduce){.card{transition:none}.card:hover{transform:none}}
 </style>
 </head>
 <body>
 <header>
 <div class="wrap">
-<div class="top">
-<div class="logo">WN</div>
-<div>
-<div class="brand">WORLD NEWS</div>
-<div class="muted">Информация 24/7</div>
+<div class="utility"><div class="utility-left"><span class="live">Лента обновляется</span><span>Россия и мир</span></div><div class="utility-links"><a href="./feed.xml">RSS</a><a href="https://t.me/publicnewsworl">Telegram ↗</a></div></div>
+<div class="masthead">
+<h1 class="brand"><span>WORLD</span><span>NEWS<span class="brand-dot">.</span></span></h1>
+<div class="masthead-right"><p>Свежие сообщения России и мира. Коротко и со ссылкой на источник.</p><div class="edition">Время Москвы</div><div class="muted" id="clock"></div></div>
 </div>
-<div class="spacer"></div>
-<button id="theme" aria-label="Сменить тему">◐</button>
 </div>
-<nav id="nav" aria-label="Рубрики новостей"></nav>
-</div>
+<div class="nav-shell"><div class="wrap nav-row"><nav id="nav" aria-label="Рубрики новостей"></nav><button class="theme" id="theme" aria-label="Сменить тему">◐</button></div></div>
 </header>
 <main class="wrap">
-<section class="hero">
-<span class="tag">WORLD NEWS</span>
-<h1>Весь мир.<br>В одном месте.</h1>
-<p>Россия, мир, экономика, криптовалюты, искусственный интеллект и технологии.</p>
-<a class="button" href="https://t.me/publicnewsworl">Наш Telegram</a>
-</section>
-<div class="muted" id="clock"></div>
-<section aria-label="Рубрики новостей">
-<h2>Рубрики</h2>
-<div class="topic-links"><!-- topic-links:start --><!-- topic-links:end --></div>
-</section>
-<div class="section-head"><h2 id="section-title">Последние новости</h2><p class="muted" id="section-note">Лента обновлена: <!-- updated:start -->ожидается обновление<!-- updated:end --></p></div>
+<div class="cover-label eyebrow" id="cover-label" hidden>Первая полоса</div>
+<section class="feature" id="feature" aria-label="Главные новости" hidden></section>
+<div class="section-head"><h2 id="section-title">Лента новостей</h2><p class="muted" id="section-note">Лента обновлена: <!-- updated:start -->ожидается обновление<!-- updated:end --></p></div>
 <div class="tools"><div class="search-wrap"><input class="search" id="search" type="search" placeholder="Поиск по заголовкам и описаниям" aria-label="Поиск новостей"><button class="clear" id="clear-search" type="button" aria-label="Очистить поиск" hidden>✕</button></div><p class="muted" id="status" role="status" aria-live="polite"></p></div>
 <div class="grid" id="news"><!-- static-news:start --><!-- static-news:end --></div>
 <div class="more-wrap"><button id="more" type="button" hidden>Показать ещё</button></div>
 </main>
 <footer>
-<h2>WORLD NEWS</h2>
-<p>Главное о событиях России и мира</p>
-<a class="button" href="https://t.me/publicnewsworl">Подписаться</a>
-<p><a href="./feed.xml">RSS-лента</a></p>
-<p>© <span id="year"></span> WORLD NEWS</p>
+<div class="wrap footer-top"><div><div class="footer-brand">WORLD <span>NEWS.</span></div><p>Новости России и мира в течение дня. Каждый заголовок ведёт к исходному материалу.</p><div class="footer-links"><a href="https://t.me/publicnewsworl">Telegram ↗</a><a href="./feed.xml">RSS-лента ↗</a></div></div><div><div class="eyebrow">Разделы</div><div class="topic-links"><!-- topic-links:start --><!-- topic-links:end --></div></div></div>
+<div class="wrap footer-bottom">© <span id="year"></span> WORLD NEWS · Время публикации — МСК</div>
 </footer>
 <script>
 const categories=["Все","Сохранённое","Россия","Мир","Политика","Экономика","Крипта","ИИ","Технологии","Спорт","Наука","Происшествия","ШоуБизнес","Игры"];
@@ -129,6 +162,8 @@ const search=document.getElementById("search");
 const status=document.getElementById("status");
 const more=document.getElementById("more");
 const clearSearch=document.getElementById("clear-search");
+const feature=document.getElementById("feature");
+const coverLabel=document.getElementById("cover-label");
 const sectionTitle=document.getElementById("section-title");
 const sectionNote=document.getElementById("section-note");
 const updatedText=sectionNote.textContent;
@@ -169,62 +204,111 @@ render();
 };
 nav.append(b);
 });
-function render(){
-news.replaceChildren();
-const q=search.value.toLowerCase().trim();
-clearSearch.hidden=!search.value;
-const showingSaved=selected==="Сохранённое";
-sectionTitle.textContent=showingSaved?"Сохранённые новости":"Последние новости";
-sectionNote.textContent=showingSaved?"Хранятся в этом браузере":updatedText;
-const source=showingSaved?saved:articles;
-const filtered=source.filter(a=>(selected==="Все"||showingSaved||a.cat===selected)&&((a.title||"")+" "+(a.desc||"")+" "+(a.source||"")).toLowerCase().includes(q));
-status.textContent=feedError&&!showingSaved?(articles.length?"Показываем сохранённые новости":"Лента временно недоступна"):`Показано ${Math.min(filtered.length,visible)} из ${filtered.length}`;
-more.hidden=filtered.length<=visible;
-if(!filtered.length){
-const message=showingSaved&&!saved.length?"Пока ничего не сохранено. Нажмите «Сохранить» у интересной новости.":source.length?"По вашему запросу новостей нет. Попробуйте другую рубрику или слово.":"Новостная лента пока подключается. Читайте свежие новости в нашем Telegram.";
-news.append(el("div",message,"empty"));
-return;
+function syncSaveButton(button){
+const exists=saved.some(item=>item.link===button.dataset.link);
+button.textContent=exists?"Сохранено":"Сохранить";
+button.setAttribute("aria-pressed",String(exists));
+button.setAttribute("aria-label",`${exists?"Убрать из сохранённого":"Сохранить новость"}: ${button.dataset.title}`);
 }
-const fragment=document.createDocumentFragment();
-filtered.slice(0,visible).forEach((a,index)=>{
-const card=el("article","",index===0&&selected==="Все"&&!q?"card lead":"card");
-card.style.setProperty("--accent",colors[a.cat]||"#385b87");
-const content=el("div","","content");
-const meta=el("div","","meta");
-meta.append(el("span",a.cat||"Новости","badge"));
-if(a.date)meta.append(el("time",a.date));
-content.append(meta);
-const h=el("h3");
+function saveButton(a){
+if(!safeURL(a.link))return null;
+const button=el("button","","save-btn");
+button.type="button";
+button.dataset.link=a.link;
+button.dataset.title=a.title;
+syncSaveButton(button);
+button.addEventListener("click",()=>{
+const exists=saved.some(item=>item.link===a.link);
+saved=exists?saved.filter(item=>item.link!==a.link):[{title:a.title,link:a.link,cat:a.cat,source:a.source,desc:a.desc,date:a.date,stamp:a.stamp},...saved].slice(0,100);
+try{localStorage.setItem("worldnews-saved-v1",JSON.stringify(saved))}catch{}
+savedNav.textContent=`Сохранённое (${saved.length})`;
+if(selected==="Сохранённое")render();
+else document.querySelectorAll(".save-btn").forEach(syncSaveButton);
+});
+return button;
+}
+function headline(tag,a){
+const heading=el(tag);
 const url=safeURL(a.link);
 if(url){
 const link=el("a",a.title);
 link.href=url;
 link.target="_blank";
 link.rel="noopener noreferrer";
-h.append(link);
-}else{h.textContent=a.title}
-content.append(h);
+heading.append(link);
+}else heading.textContent=a.title;
+return heading;
+}
+function renderFeature(show){
+feature.replaceChildren();
+feature.hidden=!show;
+coverLabel.hidden=!show;
+if(!show)return;
+const lead=articles[0];
+feature.classList.toggle("single",articles.length===1);
+const main=el("div","","feature-main");
+main.append(el("div","01 / Последнее сообщение","feature-kicker"));
+const copy=el("div","","feature-copy");
+copy.append(el("span",lead.cat||"Новости","feature-category"));
+copy.append(headline("h2",lead));
+if(lead.desc)copy.append(el("p",lead.desc));
+const foot=el("div","","feature-foot");
+foot.append(el("span",[lead.source,lead.date].filter(Boolean).join(" · ")));
+const leadSave=saveButton(lead);
+if(leadSave)foot.append(leadSave);
+copy.append(foot);
+main.append(copy);
+feature.append(main);
+if(articles.length>1){
+const side=el("aside","","feature-side");
+side.append(el("div","Следом в ленте","feature-side-head eyebrow"));
+articles.slice(1,3).forEach((a,index)=>{
+const item=el("div","","feature-side-item");
+item.append(el("span",String(index+2).padStart(2,"0")+" / "+(a.cat||"Новости"),"number"));
+item.append(headline("h3",a));
+const details=el("div","","feature-side-foot");
+details.append(el("span",[a.source,a.date].filter(Boolean).join(" · ")));
+const button=saveButton(a);
+if(button)details.append(button);
+item.append(details);
+side.append(item);
+});
+feature.append(side);
+}
+}
+function render(){
+news.replaceChildren();
+const q=search.value.toLowerCase().trim();
+clearSearch.hidden=!search.value;
+const showingSaved=selected==="Сохранённое";
+sectionTitle.textContent=showingSaved?"Сохранённые новости":"Лента новостей";
+sectionNote.textContent=showingSaved?"Хранятся в этом браузере":updatedText;
+const showFeature=selected==="Все"&&!q&&articles.length>0;
+renderFeature(showFeature);
+const source=showingSaved?saved:articles;
+const filtered=source.filter(a=>(selected==="Все"||showingSaved||a.cat===selected)&&((a.title||"")+" "+(a.desc||"")+" "+(a.source||"")).toLowerCase().includes(q)).slice(showFeature?Math.min(3,articles.length):0);
+status.textContent=feedError&&!showingSaved?(articles.length?"Показываем сохранённые новости":"Лента временно недоступна"):`Показано ${Math.min(filtered.length,visible)} из ${filtered.length}`;
+more.hidden=filtered.length<=visible;
+if(!filtered.length){
+const message=showingSaved&&!saved.length?"Пока ничего не сохранено. Нажмите «Сохранить» у интересной новости.":showFeature?"Новые сообщения скоро появятся здесь.":source.length?"По вашему запросу новостей нет. Попробуйте другую рубрику или слово.":"Новостная лента пока подключается. Читайте свежие новости в нашем Telegram.";
+news.append(el("div",message,"empty"));
+return;
+}
+const fragment=document.createDocumentFragment();
+filtered.slice(0,visible).forEach(a=>{
+const card=el("article","","card");
+card.style.setProperty("--accent",colors[a.cat]||"#385b87");
+const content=el("div","","content");
+const meta=el("div","","meta");
+meta.append(el("span",a.cat||"Новости","badge"));
+if(a.date)meta.append(el("time",a.date));
+content.append(meta);
+content.append(headline("h3",a));
 if(a.desc)content.append(el("p",a.desc));
 const foot=el("div","","card-foot card-actions");
 foot.append(el("span",a.source?"Источник: "+a.source:"","muted"));
-const isSaved=saved.some(item=>item.link===a.link);
-const save=el("button",isSaved?"Сохранено":"Сохранить","save-btn");
-save.type="button";
-save.setAttribute("aria-label",`${isSaved?"Убрать из сохранённого":"Сохранить новость"}: ${a.title}`);
-save.setAttribute("aria-pressed",String(isSaved));
-save.addEventListener("click",()=>{
-const exists=saved.some(item=>item.link===a.link);
-saved=exists?saved.filter(item=>item.link!==a.link):[{title:a.title,link:a.link,cat:a.cat,source:a.source,desc:a.desc,date:a.date,stamp:a.stamp},...saved].slice(0,100);
-try{localStorage.setItem("worldnews-saved-v1",JSON.stringify(saved))}catch{}
-savedNav.textContent=`Сохранённое (${saved.length})`;
-if(showingSaved)render();
-else{
-save.textContent=exists?"Сохранить":"Сохранено";
-save.setAttribute("aria-pressed",String(!exists));
-save.setAttribute("aria-label",`${exists?"Сохранить новость":"Убрать из сохранённого"}: ${a.title}`);
-}
-});
-if(url)foot.append(save);
+const button=saveButton(a);
+if(button)foot.append(button);
 content.append(foot);
 card.append(content);
 fragment.append(card);
