@@ -15,8 +15,8 @@
 <meta property="og:description" content="Новости России и мира со ссылками на источники. Лента обновляется в течение дня.">
 <meta property="og:url" content="https://shaninsava-lab.github.io/publicnews-bot/">
 <style>
-:root{--bg:#090f1b;--panel:#142035;--text:#f5f7fa;--muted:#a3b4cc;--line:#29384e;--red:#df203d}
-body.light{--bg:#f0f3f8;--panel:#fff;--text:#142035;--muted:#52647a;--line:#dce3ed}
+:root{--bg:#090f1b;--panel:#142035;--text:#f5f7fa;--muted:#a3b4cc;--line:#29384e;--red:#df203d;--soft:#101b2e}
+body.light{--bg:#f0f3f8;--panel:#fff;--text:#142035;--muted:#52647a;--line:#dce3ed;--soft:#e8edf5}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif;line-height:1.5}
 header{position:sticky;top:0;z-index:10;background:var(--panel);border-bottom:1px solid var(--line)}
@@ -29,29 +29,47 @@ header{position:sticky;top:0;z-index:10;background:var(--panel);border-bottom:1p
 button,.button{padding:11px 15px;border-radius:6px;font-weight:bold;cursor:pointer;text-decoration:none}
 button{border:1px solid var(--line);background:var(--panel);color:var(--text)}
 .button{display:inline-block;background:var(--red);color:white;border:0}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #73baff;outline-offset:3px}
 nav{display:flex;gap:8px;overflow:auto;padding-top:18px}
 nav button{white-space:nowrap}
-nav button.active{background:var(--red);color:white}
-.hero{position:relative;overflow:hidden;background:linear-gradient(120deg,#101b30,#205383);border-radius:14px;padding:42px 28px;margin:12px 0 25px;color:white}
+nav button.active{background:var(--red);color:white;border-color:var(--red)}
+.hero{position:relative;overflow:hidden;background:linear-gradient(120deg,#101b30,#205383);border-radius:14px;padding:34px 28px;margin:12px 0 25px;color:white}
 .hero:after{content:"";position:absolute;right:-70px;top:-80px;width:330px;height:330px;border:2px solid #ffffff22;border-radius:50%;box-shadow:0 0 0 35px #ffffff09,0 0 0 70px #ffffff09;pointer-events:none}
-.hero h1{font-size:clamp(32px,6vw,60px);line-height:1.1;margin:20px 0}
+.hero h1{font-size:clamp(32px,5vw,54px);line-height:1.1;margin:18px 0}
 .hero p{color:#d0e1f3;max-width:550px}
 .tag{background:var(--red);color:white;padding:6px 12px;font-size:12px;font-weight:bold;border-radius:3px}
-.search{width:100%;padding:15px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;font-size:16px;margin:12px 0 22px}
-.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.cover{height:170px;display:flex;align-items:center;justify-content:center;font-size:55px;font-weight:bold;color:white;background:linear-gradient(135deg,#14243d,var(--accent))}
-.content{padding:20px}
-.content h3{font-size:21px;margin:10px 0}
+.section-head{display:flex;align-items:end;justify-content:space-between;gap:16px;margin-top:28px}
+.section-head h2{font-size:clamp(26px,3vw,36px);margin:0}
+.section-head p{margin:0 0 5px}
+.tools{display:flex;align-items:center;gap:18px;margin:20px 0}
+.search-wrap{display:flex;align-items:center;flex:1;max-width:640px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.search{width:100%;min-width:0;padding:14px;background:transparent;color:var(--text);border:0;font-size:16px}
+.search:focus{outline:0}
+.search-wrap:focus-within{outline:3px solid #73baff}
+.clear{border:0;margin-right:5px;padding:9px 11px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.card{--accent:#385b87;min-width:0;background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.card.lead{grid-column:span 2;background:linear-gradient(130deg,var(--panel),var(--soft))}
+.content{padding:20px;display:flex;flex-direction:column;flex:1}
+.content h3{font-size:19px;line-height:1.32;margin:12px 0;overflow-wrap:anywhere}
+.card.lead h3{font-size:clamp(22px,2.7vw,32px)}
+.content p{margin:0 0 18px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.meta{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--muted);font-size:13px}
+.badge{display:inline-block;color:var(--text);background:var(--soft);border:1px solid var(--line);border-radius:99px;padding:4px 9px;font-size:12px;font-weight:700}
+.card-foot{margin-top:auto;padding-top:14px;border-top:1px solid var(--line)}
 .content a{color:var(--text);text-decoration:none}
 .content a:hover{text-decoration:underline}
 .empty{padding:25px;background:var(--panel);border-radius:10px;border:1px solid var(--line)}
+.more-wrap{text-align:center;margin:28px 0 8px}
+.more-wrap button{padding:13px 24px}
+.more-wrap button:hover{border-color:var(--red)}
 .topic-links{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 26px}
 .topic-links a{color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 13px;text-decoration:none}
 .topic-links a:hover{text-decoration:underline}
 footer{margin-top:40px;padding:30px;text-align:center;border-top:1px solid var(--line);color:var(--muted)}
+footer a:not(.button){color:var(--muted)}
 @media(max-width:800px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:520px){.grid{grid-template-columns:1fr}.brand{font-size:18px}.wrap{padding:13px}.hero{padding:28px 20px}}
+@media(max-width:600px){.grid{grid-template-columns:1fr}.card.lead{grid-column:span 1}.brand{font-size:18px}.wrap{padding:13px}.hero{padding:26px 20px}.section-head{display:block}.section-head p{margin-top:8px}.tools{display:block}.tools #status{margin:10px 0 0}.content{padding:17px}}
 </style>
 </head>
 <body>
@@ -66,7 +84,7 @@ footer{margin-top:40px;padding:30px;text-align:center;border-top:1px solid var(-
 <div class="spacer"></div>
 <button id="theme" aria-label="Сменить тему">◐</button>
 </div>
-<nav id="nav"></nav>
+<nav id="nav" aria-label="Рубрики новостей"></nav>
 </div>
 </header>
 <main class="wrap">
@@ -81,11 +99,10 @@ footer{margin-top:40px;padding:30px;text-align:center;border-top:1px solid var(-
 <h2>Рубрики</h2>
 <div class="topic-links"><!-- topic-links:start --><!-- topic-links:end --></div>
 </section>
-<h2>Последние новости</h2>
-<p class="muted">Лента обновлена: <!-- updated:start -->ожидается обновление<!-- updated:end --></p>
-<input class="search" id="search" placeholder="Поиск новостей..." aria-label="Поиск новостей">
-<p class="muted" id="status"></p>
+<div class="section-head"><h2>Последние новости</h2><p class="muted">Лента обновлена: <!-- updated:start -->ожидается обновление<!-- updated:end --></p></div>
+<div class="tools"><div class="search-wrap"><input class="search" id="search" type="search" placeholder="Поиск по заголовкам и описаниям" aria-label="Поиск новостей"><button class="clear" id="clear-search" type="button" aria-label="Очистить поиск" hidden>✕</button></div><p class="muted" id="status" role="status" aria-live="polite"></p></div>
 <div class="grid" id="news"><!-- static-news:start --><!-- static-news:end --></div>
+<div class="more-wrap"><button id="more" type="button" hidden>Показать ещё</button></div>
 </main>
 <footer>
 <h2>WORLD NEWS</h2>
@@ -96,13 +113,22 @@ footer{margin-top:40px;padding:30px;text-align:center;border-top:1px solid var(-
 </footer>
 <script>
 const categories=["Все","Россия","Мир","Политика","Экономика","Крипта","ИИ","Технологии","Спорт","Наука","Происшествия","ШоуБизнес","Игры"];
-const symbols={"Россия":"RU","Мир":"WN","Крипта":"₿","ИИ":"AI","Технологии":"TECH","Экономика":"$","Спорт":"SPORT","Наука":"SCI"};
 const colors={"Россия":"#285db0","Мир":"#186ba5","Крипта":"#9b6b13","ИИ":"#7044bd","Экономика":"#167c63","Спорт":"#23864d","Технологии":"#187e99"};
 let selected="Все";
-let articles=[];
+let visible=24;
+let feedError=false;
 const nav=document.getElementById("nav");
 const news=document.getElementById("news");
 const search=document.getElementById("search");
+const status=document.getElementById("status");
+const more=document.getElementById("more");
+const clearSearch=document.getElementById("clear-search");
+const fallback=Array.from(news.querySelectorAll("article.card")).map(card=>{
+const meta=card.querySelector(".muted")?.textContent||"";
+const link=card.querySelector("h3 a");
+return {title:link?.textContent||"",link:link?.href||"",cat:card.dataset.cat||meta.split(" · ")[0]||"Мир",source:card.dataset.source||meta.split(" · ")[1]||"",desc:card.querySelector("p")?.textContent||"",date:card.querySelector("time")?.textContent||"",stamp:Number(card.dataset.stamp)||0};
+}).filter(a=>a.title);
+let articles=fallback;
 function el(tag,text,cls){
 const e=document.createElement(tag);
 if(text)e.textContent=text;
@@ -118,9 +144,11 @@ return ["http:","https:"].includes(u.protocol)?u.href:null;
 categories.forEach(cat=>{
 const b=el("button",cat);
 b.classList.toggle("active",cat===selected);
+b.setAttribute("aria-pressed",String(cat===selected));
 b.onclick=()=>{
 selected=cat;
-nav.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));
+visible=24;
+nav.querySelectorAll("button").forEach(x=>{x.classList.toggle("active",x===b);x.setAttribute("aria-pressed",String(x===b))});
 render();
 };
 nav.append(b);
@@ -128,17 +156,23 @@ nav.append(b);
 function render(){
 news.replaceChildren();
 const q=search.value.toLowerCase().trim();
-const filtered=articles.filter(a=>(selected==="Все"||a.cat===selected)&&((a.title||"")+" "+(a.desc||"")).toLowerCase().includes(q));
+clearSearch.hidden=!search.value;
+const filtered=articles.filter(a=>(selected==="Все"||a.cat===selected)&&((a.title||"")+" "+(a.desc||"")+" "+(a.source||"")).toLowerCase().includes(q));
+status.textContent=feedError?(articles.length?"Показываем сохранённые новости":"Лента временно недоступна"):`Показано ${Math.min(filtered.length,visible)} из ${filtered.length}`;
+more.hidden=filtered.length<=visible;
 if(!filtered.length){
-news.append(el("div",articles.length?"Новости не найдены":"Новостная лента пока подключается. Читайте свежие новости в нашем Telegram.","empty"));
+news.append(el("div",articles.length?"По вашему запросу новостей нет. Попробуйте другую рубрику или слово.":"Новостная лента пока подключается. Читайте свежие новости в нашем Telegram.","empty"));
 return;
 }
-filtered.forEach(a=>{
-const card=el("article","","card");
-const cover=el("div",symbols[a.cat]||"WN","cover");
-cover.style.setProperty("--accent",colors[a.cat]||"#385b87");
+const fragment=document.createDocumentFragment();
+filtered.slice(0,visible).forEach((a,index)=>{
+const card=el("article","",index===0&&selected==="Все"&&!q?"card lead":"card");
+card.style.setProperty("--accent",colors[a.cat]||"#385b87");
 const content=el("div","","content");
-content.append(el("div",a.cat||"Новости","muted"));
+const meta=el("div","","meta");
+meta.append(el("span",a.cat||"Новости","badge"));
+if(a.date)meta.append(el("time",a.date));
+content.append(meta);
 const h=el("h3");
 const url=safeURL(a.link);
 if(url){
@@ -150,13 +184,15 @@ h.append(link);
 }else{h.textContent=a.title}
 content.append(h);
 if(a.desc)content.append(el("p",a.desc));
-if(a.source)content.append(el("div","Источник: "+a.source,"muted"));
-if(a.date)content.append(el("div",a.date,"muted"));
-card.append(cover,content);
-news.append(card);
+if(a.source)content.append(el("div","Источник: "+a.source,"muted card-foot"));
+card.append(content);
+fragment.append(card);
 });
+news.append(fragment);
 }
-search.addEventListener("input",render);
+search.addEventListener("input",()=>{visible=24;render()});
+clearSearch.addEventListener("click",()=>{search.value="";visible=24;render();search.focus()});
+more.addEventListener("click",()=>{visible+=24;render()});
 document.getElementById("theme").onclick=()=>{
 document.body.classList.toggle("light");
 try{localStorage.setItem("theme",document.body.classList.contains("light")?"light":"dark")}catch{}
@@ -167,7 +203,7 @@ function clock(){
 document.getElementById("clock").textContent=new Date().toLocaleString("ru-RU",{timeZone:"Europe/Moscow"})+" МСК";
 }
 clock();
-setInterval(clock,1000);
+setInterval(clock,60000);
 async function load(){
 try{
 const r=await fetch("./news.json",{cache:"no-store"});
@@ -175,12 +211,13 @@ if(!r.ok)throw Error();
 const data=await r.json();
 if(!Array.isArray(data))throw Error();
 articles=data.filter(a=>a&&typeof a.title==="string");
-document.getElementById("status").textContent="Новости: "+articles.length;
+feedError=false;
 }catch{
-document.getElementById("status").textContent="Лента ещё не подключена";
+feedError=true;
 }
 render();
 }
+render();
 load();
 setInterval(load,60000);
 </script>

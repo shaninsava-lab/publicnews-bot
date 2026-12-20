@@ -169,15 +169,20 @@ jobs:
           # Include recent headlines in the HTML response for visitors and crawlers.
           page = Path("site/index.html")
           markup = []
-          for article in result[:12]:
+          for index, article in enumerate(result[:12]):
               title = html.escape(article["title"])
               link = html.escape(article["link"], quote=True)
-              category = html.escape(article["cat"])
-              source = html.escape(article["source"])
+              category = html.escape(article["cat"], quote=True)
+              source = html.escape(article["source"], quote=True)
+              description = html.escape(article["desc"])
+              date = html.escape(article["date"])
+              card_class = "card lead" if index == 0 else "card"
               markup.append(
-                  f'<article class="card"><div class="content">'
-                  f'<div class="muted">{category} · {source}</div>'
-                  f'<h3><a href="{link}" rel="noopener noreferrer">{title}</a></h3>'
+                  f'<article class="{card_class}" data-cat="{category}" '
+                  f'data-source="{source}" data-stamp="{article["stamp"]}"><div class="content">'
+                  f'<div class="meta"><span class="badge">{category}</span><time>{date}</time></div>'
+                  f'<h3><a href="{link}" target="_blank" rel="noopener noreferrer">{title}</a></h3>'
+                  f'<p>{description}</p><div class="muted card-foot">Источник: {source}</div>'
                   f'</div></article>'
               )
           def replace_between(text, start, end, content):
