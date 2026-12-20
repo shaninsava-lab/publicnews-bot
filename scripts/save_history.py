@@ -25,7 +25,7 @@ if not paths:
     raise SystemExit("Specify a history file")
 
 local = {path: read(path) for path in paths}
-limits = {path: 20000 if path == "published.json" else 200 for path in paths}
+limits = {path: 20000 if path == "published.json" else 600 if path == "video_history.json" else 200 for path in paths}
 git("config", "user.name", "World News Bot")
 git("config", "user.email", "news-bot@users.noreply.github.com")
 

@@ -56,10 +56,14 @@ def collect(feed):
 
 def select_stories(articles, previous, limit=8):
     chosen, seen, sources = [], set(previous), {}
+    previous_titles = [entry[6:] for entry in previous if entry.startswith("title:")]
     for item in sorted(articles, key=lambda a: a["stamp"], reverse=True):
         if item["link"] in seen or sources.get(item["source"], 0) >= 2:
             continue
-        if any(SequenceMatcher(None, item["title"].casefold(), old["title"].casefold()).ratio() > .78
+        title = normalize_title(item["title"])
+        if any(SequenceMatcher(None, title, old).ratio() > .82 for old in previous_titles):
+            continue
+        if any(SequenceMatcher(None, title, normalize_title(old["title"])).ratio() > .78
                for old in chosen):
             continue
         chosen.append(item)
@@ -68,6 +72,10 @@ def select_stories(articles, previous, limit=8):
         if len(chosen) == limit:
             break
     return chosen
+
+
+def normalize_title(value):
+    return " ".join(re.findall(r"[^\W_]+", value.casefold()))
 
 
 def words(value, limit):
@@ -199,7 +207,9 @@ def publish(stories):
     if not response.json().get("ok"):
         raise RuntimeError("Telegram rejected video")
     previous = json.loads(HISTORY.read_text()) if HISTORY.exists() else []
-    HISTORY.write_text(json.dumps((previous + [item["link"] for item in stories])[-200:],
+    published = [entry for item in stories for entry in
+                 (item["link"], "title:" + normalize_title(item["title"]))]
+    HISTORY.write_text(json.dumps((previous + published)[-600:],
                                   ensure_ascii=False), encoding="utf-8")
     Path("source.txt").write_text("\n".join(item["title"] + " — " + item["link"] for item in stories),
                                   encoding="utf-8")
