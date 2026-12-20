@@ -203,7 +203,7 @@ jobs:
           topic_dir = Path("site/topics")
           topic_dir.mkdir(exist_ok=True)
           topic_links = []
-          sitemap_urls = [base]
+          sitemap_urls = [(base, True), (base + "about.html", False)]
           for category, slug in slugs.items():
               items = [a for a in result if a["cat"] == category][:24]
               if len(items) < 3:
@@ -211,7 +211,7 @@ jobs:
               title = html.escape(category)
               url = base + "topics/" + slug + ".html"
               topic_links.append(f'<a href="./topics/{slug}.html">{title}</a>')
-              sitemap_urls.append(url)
+              sitemap_urls.append((url, True))
               cards = []
               for index, a in enumerate(items, 1):
                   cards.append(
@@ -250,7 +250,7 @@ jobs:
           Path("site/sitemap.xml").write_text(
               '<?xml version="1.0" encoding="UTF-8"?>\n'
               '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-              +''.join(f'  <url><loc>{url}</loc><lastmod>{updated}</lastmod></url>\n' for url in sitemap_urls)
+              +''.join(f'  <url><loc>{url}</loc>'+(f'<lastmod>{updated}</lastmod>' if changes_with_news else '')+'</url>\n' for url, changes_with_news in sitemap_urls)
               +'</urlset>\n',
               encoding="utf-8",
           )
