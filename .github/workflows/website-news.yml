@@ -35,6 +35,8 @@ jobs:
         run: |
           python - <<'PY'
           import json, time, calendar, re, html
+          from email.utils import formatdate
+          from xml.etree import ElementTree as ET
           import requests, feedparser
           from pathlib import Path
           from datetime import datetime
@@ -144,6 +146,26 @@ jobs:
               json.dumps(result[:250],ensure_ascii=False),
               encoding="utf-8"
           )
+          rss = ET.Element("rss", version="2.0")
+          channel = ET.SubElement(rss, "channel")
+          for tag, value in (
+              ("title", "WORLD NEWS — свежие новости"),
+              ("link", "https://shaninsava-lab.github.io/publicnews-bot/"),
+              ("description", "Краткие новости со ссылками на первоисточники"),
+              ("language", "ru"),
+              ("lastBuildDate", formatdate(usegmt=True)),
+          ):
+              ET.SubElement(channel, tag).text = value
+          for article in result[:50]:
+              entry = ET.SubElement(channel, "item")
+              for tag, value in (
+                  ("title", article["title"]), ("link", article["link"]),
+                  ("description", article["desc"]), ("category", article["cat"]),
+                  ("pubDate", formatdate(article["stamp"], usegmt=True)),
+              ):
+                  ET.SubElement(entry, tag).text = value
+              ET.SubElement(entry, "guid", isPermaLink="true").text = article["link"]
+          Path("site/feed.xml").write_bytes(ET.tostring(rss, encoding="utf-8", xml_declaration=True))
           # Include recent headlines in the HTML response for visitors and crawlers.
           page = Path("site/index.html")
           markup = []
@@ -211,6 +233,8 @@ jobs:
               (topic_dir / (slug + ".html")).write_text(document, encoding="utf-8")
 
           text = replace_between(text, "<!-- topic-links:start -->", "<!-- topic-links:end -->", "\n".join(topic_links))
+          updated_at = datetime.now(ZoneInfo("Europe/Moscow")).strftime("%d.%m.%Y %H:%M МСК")
+          text = replace_between(text, "<!-- updated:start -->", "<!-- updated:end -->", updated_at)
           page.write_text(text, encoding="utf-8")
           updated = datetime.now(ZoneInfo("Europe/Moscow")).date()
           Path("site/sitemap.xml").write_text(
