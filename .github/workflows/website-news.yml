@@ -286,6 +286,11 @@ jobs:
           print("Website news:",len(result[:250]))
           PY
 
+      - name: Find changed pages
+        env:
+          INDEXNOW_CHANGED_FILE: ${{ runner.temp }}/indexnow-changed.json
+        run: python scripts/indexnow.py prepare
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3
@@ -295,3 +300,9 @@ jobs:
       - name: Deploy live website
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Notify IndexNow search engines
+        continue-on-error: true
+        env:
+          INDEXNOW_CHANGED_FILE: ${{ runner.temp }}/indexnow-changed.json
+        run: python scripts/indexnow.py submit
