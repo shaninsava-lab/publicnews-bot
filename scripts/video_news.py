@@ -1,0 +1,222 @@
+"""Publish an eight-story, two-minute WORLD NEWS video bulletin."""
+import asyncio
+import calendar
+import html
+import json
+import os
+import re
+import subprocess
+import time
+from concurrent.futures import ThreadPoolExecutor
+from difflib import SequenceMatcher
+from pathlib import Path
+
+FEEDS = [
+    ("Россия", "РИА Новости", "https://ria.ru/export/rss2/archive/index.xml"),
+    ("Россия", "ТАСС", "https://tass.ru/rss/v2.xml"),
+    ("Мир", "Лента", "https://lenta.ru/rss/news"),
+    ("Экономика", "РБК", "https://rssexport.rbc.ru/rbcnews/news/30/full.rss"),
+    ("Технологии", "3DNews", "https://3dnews.ru/news/rss/"),
+    ("Наука", "N+1", "https://nplus1.ru/rss"),
+    ("Криптовалюты", "ForkLog", "https://forklog.com/feed"),
+]
+HISTORY = Path("video_history.json")
+TARGET_SECONDS = 120
+
+
+def collect(feed):
+    import feedparser
+    import requests
+    from bs4 import BeautifulSoup
+    category, source, url = feed
+    found = []
+    try:
+        response = requests.get(url, timeout=15)
+        response.raise_for_status()
+        for entry in feedparser.parse(response.content).entries[:40]:
+            title = BeautifulSoup(entry.get("title", ""), "html.parser").get_text(" ", strip=True)
+            summary = BeautifulSoup(entry.get("summary", ""), "html.parser").get_text(" ", strip=True)
+            link = entry.get("link", "")
+            date = entry.get("published_parsed") or entry.get("updated_parsed")
+            if not title or not date or not link.startswith("https://"):
+                continue
+            stamp = calendar.timegm(date)
+            if not 0 <= time.time() - stamp < 24 * 3600:
+                continue
+            if summary.lower().startswith(title.lower()):
+                summary = summary[len(title):].strip(" .:—-")
+            summary = re.split(r"(?<=[.!?])\s+", summary)[0].strip()
+            if len(summary) < 35:
+                continue
+            found.append(dict(title=title, summary=summary, link=link,
+                              category=category, source=source, stamp=stamp))
+    except Exception as exc:
+        print("Feed unavailable:", source, type(exc).__name__)
+    return found
+
+
+def select_stories(articles, previous, limit=8):
+    chosen, seen, sources = [], set(previous), {}
+    for item in sorted(articles, key=lambda a: a["stamp"], reverse=True):
+        if item["link"] in seen or sources.get(item["source"], 0) >= 2:
+            continue
+        if any(SequenceMatcher(None, item["title"].casefold(), old["title"].casefold()).ratio() > .78
+               for old in chosen):
+            continue
+        chosen.append(item)
+        seen.add(item["link"])
+        sources[item["source"]] = sources.get(item["source"], 0) + 1
+        if len(chosen) == limit:
+            break
+    return chosen
+
+
+def words(value, limit):
+    pieces = value.split()
+    return " ".join(pieces[:limit]) + ("…" if len(pieces) > limit else "")
+
+
+def narration(stories):
+    parts = []
+    for i, item in enumerate(stories, 1):
+        prefix = "WORLD NEWS. Коротко о главном. " if i == 1 else ""
+        parts.append(prefix + f"Новость {i}. " + words(item["title"].rstrip(".!?"), 15)
+                     + ". " + words(item["summary"].rstrip(".!?"), 22)
+                     + ". Источник: " + item["source"] + ".")
+    parts[-1] += " Это были главные новости. Подписывайтесь на WORLD NEWS."
+    text = " ".join(parts)
+    for short, full in (("ИИ", "искусственный интеллект"), ("США", "Соединённые Штаты Америки"),
+                        ("BTC", "биткоин"), ("ETH", "эфириум")):
+        text = re.sub(r"\b" + short + r"\b", full, text)
+    return text, parts
+
+
+async def synthesize(text):
+    import edge_tts
+    for attempt in range(3):
+        try:
+            await edge_tts.Communicate(text, "ru-RU-SvetlanaNeural", rate="-5%").save("voice.mp3")
+            if Path("voice.mp3").stat().st_size > 1000:
+                return
+        except Exception as exc:
+            print("Female voice unavailable:", type(exc).__name__)
+        await asyncio.sleep(3 * (attempt + 1))
+    raise RuntimeError("Female narration failed after three attempts")
+
+
+def wrap(draw, value, font, width, limit):
+    lines, line = [], ""
+    for word in value.split():
+        trial = (line + " " + word).strip()
+        if line and draw.textlength(trial, font=font) > width:
+            lines.append(line)
+            line = word
+        else:
+            line = trial
+    if line:
+        lines.append(line)
+    visible = lines[:limit]
+    if len(lines) > limit and visible:
+        while visible[-1] and draw.textlength(visible[-1] + "…", font=font) > width:
+            visible[-1] = visible[-1][:-1]
+        visible[-1] += "…"
+    return visible
+
+
+def make_slide(item, index, total):
+    from PIL import Image, ImageDraw, ImageFont
+    image = Image.new("RGB", (1080, 1920), "#09172b")
+    draw = ImageDraw.Draw(image)
+    for y in range(1920):
+        draw.line((0, y, 1080, y), fill=(9 + y // 150, 23 + y // 90, 43 + y // 60))
+    font_path = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    large = ImageFont.truetype(font_path, 65)
+    medium = ImageFont.truetype(font_path, 48)
+    small = ImageFont.truetype(font_path, 32)
+    draw.rectangle((0, 0, 1080, 225), fill="#c91e36")
+    draw.text((60, 70), "WORLD NEWS", font=large, fill="white")
+    draw.text((65, 310), f"НОВОСТЬ {index} / {total}", font=medium, fill="#d7e5f5")
+    draw.rounded_rectangle((60, 420, 1020, 1380), radius=28, fill="#142a48")
+    draw.text((105, 485), item["category"].upper(), font=medium, fill="#ff6b7e")
+    y = 610
+    for line in wrap(draw, item["title"], large, 870, 6):
+        draw.text((105, y), line, font=large, fill="white")
+        y += 90
+    draw.line((105, 1410, 975, 1410), fill="#527fae", width=4)
+    y = 1470
+    for line in wrap(draw, words(item["summary"], 22), medium, 870, 3):
+        draw.text((105, y), line, font=medium, fill="#e0ebf7")
+        y += 75
+    draw.text((65, 1800), "Источник: " + item["source"], font=small, fill="#b6d0e8")
+    draw.text((65, 1860), "@publicnewsworl", font=small, fill="white")
+    path = Path(f"slide-{index:02d}.png")
+    image.save(path)
+    return path
+
+
+def render_video(stories, parts):
+    probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                            "-of", "default=noprint_wrappers=1:nokey=1", "voice.mp3"],
+                           check=True, capture_output=True, text=True)
+    audio_seconds = float(probe.stdout.strip())
+    speed = audio_seconds / TARGET_SECONDS
+    if not 0.5 <= speed <= 2:
+        raise RuntimeError(f"Narration duration outside useful range: {audio_seconds:.1f}s")
+    total_weight = sum(len(part) for part in parts)
+    slides = [make_slide(item, i, len(stories)) for i, item in enumerate(stories, 1)]
+    with Path("slides.txt").open("w", encoding="utf-8") as playlist:
+        for slide, part in zip(slides, parts):
+            playlist.write(f"file '{slide}'\nduration {TARGET_SECONDS * len(part) / total_weight:.3f}\n")
+        playlist.write(f"file '{slides[-1]}'\n")
+    subprocess.run([
+        "ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", "slides.txt",
+        "-i", "voice.mp3", "-filter:a", f"atempo={speed:.5f},apad", "-t", str(TARGET_SECONDS),
+        "-r", "15", "-c:v", "libx264", "-preset", "veryfast", "-crf", "26",
+        "-c:a", "aac", "-b:a", "128k", "-pix_fmt", "yuv420p",
+        "-movflags", "+faststart", "news.mp4",
+    ], check=True)
+
+
+def publish(stories):
+    import requests
+    links = [f'{i}. <a href="{html.escape(item["link"], quote=True)}">'
+             f'{html.escape(words(item["title"], 8))}</a> — {html.escape(item["source"])}'
+             for i, item in enumerate(stories, 1)]
+    caption = "<b>🎬 WORLD NEWS | Главное за 2 минуты</b>\n\n" + "\n".join(links)
+    caption += "\n\n🌐 https://shaninsava-lab.github.io/publicnews-bot/"
+    if len(re.sub(r"<[^>]+>", "", caption)) > 1024:
+        raise RuntimeError("Telegram caption too long")
+    token = os.environ["BOT_TOKEN"]
+    with Path("news.mp4").open("rb") as video:
+        response = requests.post(f"https://api.telegram.org/bot{token}/sendVideo",
+                                 data={"chat_id": "@publicnewsworl", "caption": caption,
+                                       "parse_mode": "HTML", "supports_streaming": "true"},
+                                 files={"video": video}, timeout=150)
+    response.raise_for_status()
+    if not response.json().get("ok"):
+        raise RuntimeError("Telegram rejected video")
+    previous = json.loads(HISTORY.read_text()) if HISTORY.exists() else []
+    HISTORY.write_text(json.dumps((previous + [item["link"] for item in stories])[-200:],
+                                  ensure_ascii=False), encoding="utf-8")
+    Path("source.txt").write_text("\n".join(item["title"] + " — " + item["link"] for item in stories),
+                                  encoding="utf-8")
+
+
+def main():
+    previous = json.loads(HISTORY.read_text()) if HISTORY.exists() else []
+    with ThreadPoolExecutor(max_workers=len(FEEDS)) as pool:
+        articles = [article for group in pool.map(collect, FEEDS) for article in group]
+    stories = select_stories(articles, previous)
+    if len(stories) < 5:
+        print("Fewer than five distinct fresh stories; no video published")
+        return
+    text, parts = narration(stories)
+    print("Video stories:", len(stories), "narration words:", len(text.split()))
+    asyncio.run(synthesize(text))
+    render_video(stories, parts)
+    publish(stories)
+    print("Two-minute video published")
+
+
+if __name__ == "__main__":
+    main()

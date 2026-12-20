@@ -158,18 +158,66 @@ jobs:
                   f'<h3><a href="{link}" rel="noopener noreferrer">{title}</a></h3>'
                   f'</div></article>'
               )
-          start, end = "<!-- static-news:start -->", "<!-- static-news:end -->"
+          def replace_between(text, start, end, content):
+              if text.count(start) != 1 or text.count(end) != 1:
+                  raise SystemExit("Site template markers missing")
+              return text[:text.index(start) + len(start)] + "\n" + content + "\n" + text[text.index(end):]
+
           text = page.read_text(encoding="utf-8")
-          if text.count(start) != 1 or text.count(end) != 1:
-              raise SystemExit("Static news markers missing")
-          text = text[:text.index(start) + len(start)] + "\n" + "\n".join(markup) + "\n" + text[text.index(end):]
+          text = replace_between(text, "<!-- static-news:start -->", "<!-- static-news:end -->", "\n".join(markup))
+
+          slugs = {
+              "Россия":"russia", "Мир":"world", "Политика":"politics",
+              "Экономика":"economy", "Крипта":"crypto", "ИИ":"ai",
+              "Технологии":"technology", "Спорт":"sport", "Наука":"science",
+              "Происшествия":"incidents", "ШоуБизнес":"showbiz", "Игры":"games"
+          }
+          base = "https://shaninsava-lab.github.io/publicnews-bot/"
+          topic_dir = Path("site/topics")
+          topic_dir.mkdir(exist_ok=True)
+          topic_links = []
+          sitemap_urls = [base]
+          for category, slug in slugs.items():
+              items = [a for a in result if a["cat"] == category][:24]
+              if len(items) < 3:
+                  continue
+              title = html.escape(category)
+              url = base + "topics/" + slug + ".html"
+              topic_links.append(f'<a href="./topics/{slug}.html">{title}</a>')
+              sitemap_urls.append(url)
+              cards = []
+              for a in items:
+                  cards.append(
+                      '<article><h2><a href="'+html.escape(a["link"],quote=True)+'">'
+                      +html.escape(a["title"][:250])+'</a></h2><p>'
+                      +html.escape(a["desc"][:250])+'</p><small>'
+                      +html.escape(a["source"]+' · '+a["date"])+'</small></article>'
+                  )
+              document = (
+                  '<!doctype html><html lang="ru"><head><meta charset="utf-8">'
+                  '<meta name="viewport" content="width=device-width,initial-scale=1">'
+                  '<title>'+title+' — новости | WORLD NEWS</title>'
+                  '<meta name="description" content="Свежие новости рубрики '+title
+                  +' на WORLD NEWS. Заголовки и краткие описания со ссылками на источники.">'
+                  '<link rel="canonical" href="'+url+'">'
+                  '<style>body{font:17px/1.6 Arial,sans-serif;background:#090f1b;color:#f5f7fa;'
+                  'max-width:900px;margin:auto;padding:24px}a{color:#8cc9ff}article{padding:18px 0;'
+                  'border-bottom:1px solid #29384e}h1{font-size:38px}h2{font-size:22px}'
+                  'small{color:#a3b4cc}</style></head><body>'
+                  '<p><a href="../">← Все новости WORLD NEWS</a></p><h1>'+title+'</h1>'
+                  '<p>Свежие сообщения по теме. Откройте источник, чтобы прочитать материал полностью.</p>'
+                  +''.join(cards)+'<p><a href="../">Все рубрики</a></p></body></html>'
+              )
+              (topic_dir / (slug + ".html")).write_text(document, encoding="utf-8")
+
+          text = replace_between(text, "<!-- topic-links:start -->", "<!-- topic-links:end -->", "\n".join(topic_links))
           page.write_text(text, encoding="utf-8")
+          updated = datetime.now(ZoneInfo("Europe/Moscow")).date()
           Path("site/sitemap.xml").write_text(
               '<?xml version="1.0" encoding="UTF-8"?>\n'
               '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-              '  <url><loc>https://shaninsava-lab.github.io/publicnews-bot/</loc>'
-              f'<lastmod>{datetime.now(ZoneInfo("Europe/Moscow")).date()}</lastmod></url>\n'
-              '</urlset>\n',
+              +''.join(f'  <url><loc>{url}</loc><lastmod>{updated}</lastmod></url>\n' for url in sitemap_urls)
+              +'</urlset>\n',
               encoding="utf-8",
           )
           print("Website news:",len(result[:250]))

@@ -21,8 +21,8 @@ def merge(old, new, limit):
 
 
 paths = sys.argv[1:]
-if not paths or "published.json" not in paths:
-    raise SystemExit("Specify published.json and the relevant history file")
+if not paths:
+    raise SystemExit("Specify a history file")
 
 local = {path: read(path) for path in paths}
 limits = {path: 20000 if path == "published.json" else 200 for path in paths}

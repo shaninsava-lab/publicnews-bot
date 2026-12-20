@@ -45,6 +45,9 @@ nav button.active{background:var(--red);color:white}
 .content a{color:var(--text);text-decoration:none}
 .content a:hover{text-decoration:underline}
 .empty{padding:25px;background:var(--panel);border-radius:10px;border:1px solid var(--line)}
+.topic-links{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 26px}
+.topic-links a{color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 13px;text-decoration:none}
+.topic-links a:hover{text-decoration:underline}
 footer{margin-top:40px;padding:30px;text-align:center;border-top:1px solid var(--line);color:var(--muted)}
 @media(max-width:800px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.grid{grid-template-columns:1fr}.brand{font-size:18px}.wrap{padding:13px}.hero{padding:28px 20px}}
@@ -73,6 +76,10 @@ footer{margin-top:40px;padding:30px;text-align:center;border-top:1px solid var(-
 <a class="button" href="https://t.me/publicnewsworl">Наш Telegram</a>
 </section>
 <div class="muted" id="clock"></div>
+<section aria-label="Рубрики новостей">
+<h2>Рубрики</h2>
+<div class="topic-links"><!-- topic-links:start --><!-- topic-links:end --></div>
+</section>
 <h2>Последние новости</h2>
 <input class="search" id="search" placeholder="Поиск новостей..." aria-label="Поиск новостей">
 <p class="muted" id="status"></p>

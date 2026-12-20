@@ -1,4 +1,4 @@
-name: World News V7.1 Video
+name: World News Two-Minute Video
 
 on:
   schedule:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: world-news-video
@@ -15,205 +15,19 @@ concurrency:
 jobs:
   video:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
-      - name: Install
+      - uses: actions/checkout@v4
+      - name: Install free video tools
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y ffmpeg fonts-dejavu-core
           pip install requests feedparser pillow beautifulsoup4 edge-tts
-
-      - name: Create video
+      - name: Create and publish bulletin
         env:
           BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-        run: |
-          python - <<'PY'
-          import os, re, asyncio, time, calendar
-          import subprocess
-          import requests, feedparser, edge_tts
-          from PIL import Image, ImageDraw, ImageFont
-          from bs4 import BeautifulSoup
-          from urllib.parse import urlsplit
-
-          feeds = [
-              ("Новости", "https://www.kommersant.ru/RSS/news.xml"),
-              ("Новости", "https://lenta.ru/rss/news"),
-              ("Криптовалюты", "https://forklog.com/feed"),
-              ("Технологии", "https://3dnews.ru/news/rss/"),
-              ("ИИ", "https://habr.com/ru/rss/hubs/artificial_intelligence/articles/?fl=ru")
-          ]
-
-          def clean(value):
-              return " ".join(BeautifulSoup(value or "", "html.parser").get_text(" ", strip=True).split())
-
-          def category(title, default):
-              t = title.lower()
-              groups = {
-                  "Криптовалюты": ["биткоин", "криптовалют", "блокчейн", "ethereum"],
-                  "ИИ": ["нейросет", "искусственный интеллект", "chatgpt", "openai", "anthropic"],
-                  "Мир": ["иордан", "израил", "сша", "кита", "франци", "германи", "турци"],
-                  "Россия": ["росси", "москв", "петербург", "башкири", "кремл"],
-                  "Спорт": ["футбол", "хоккей", "теннис"],
-                  "Экономика": ["инфляц", "экономик", "рубль", "доллар"]
-              }
-              if re.search(r"\bии\b", t):
-                  return "ИИ"
-              for cat, words in groups.items():
-                  if any(w in t for w in words):
-                      return cat
-              return default
-
-          news = []
-
-          for default, url in feeds:
-              try:
-                  r = requests.get(url, timeout=12)
-                  r.raise_for_status()
-                  feed = feedparser.parse(r.content)
-                  for item in feed.entries[:20]:
-                      title = clean(item.get("title"))
-                      link = item.get("link", "")
-                      date = item.get("published_parsed")
-                      if not title or not date or not link.startswith("https://"):
-                          continue
-                      stamp = calendar.timegm(date)
-                      if not 0 <= time.time()-stamp < 21600:
-                          continue
-                      desc = clean(item.get("summary"))
-                      if desc.startswith(title):
-                          desc = desc[len(title):].strip(" .:-")
-                      sentence = re.split(r"(?<=[.!?])\s+", desc)[0]
-                      if len(sentence.split()) > 25 or len(sentence)<40:
-                          continue
-                      news.append((stamp, category(title, default), title, sentence, link))
-              except Exception:
-                  print("Feed unavailable:", default)
-
-          if not news:
-              raise SystemExit("No suitable news")
-
-          stamp, cat, title, desc, link = max(news)
-          title = title[:300]
-
-          speech = title.rstrip(".!?") + ". " + desc.rstrip(".!?") + "."
-          speech = re.sub(r"\bИИ\b", "искусственный интеллект", speech)
-          speech = re.sub(r"\bСША\b", "Соединённые Штаты Америки", speech)
-          speech = speech.replace("BTC", "биткоин").replace("ETH", "эфириум")
-
-          async def voice():
-              for name in ("ru-RU-SvetlanaNeural", "ru-RU-DmitryNeural", "ru-RU-SvetlanaNeural"):
-                  try:
-                      await edge_tts.Communicate(speech, name, rate="-20%").save("voice.mp3")
-                      if os.path.getsize("voice.mp3") > 0:
-                          return
-                  except Exception as exc:
-                      print("Voice unavailable:", name, type(exc).__name__)
-                  await asyncio.sleep(3)
-              raise RuntimeError("Voice generation failed after three attempts")
-
-          asyncio.run(voice())
-
-          im = Image.new("RGB", (1080,1920))
-          d = ImageDraw.Draw(im)
-
-          for y in range(1920):
-              d.line((0,y,1080,y), fill=(7+y//100,15+y//65,38+y//35))
-
-          path = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-          big = ImageFont.truetype(path, 78)
-          medium = ImageFont.truetype(path, 50)
-          small = ImageFont.truetype(path, 32)
-          summary_font = ImageFont.truetype(path, 39)
-
-          def wrap(text, font, width, limit):
-              lines = []
-              line = ""
-              for word in text.split():
-                  candidate = (line + " " + word).strip()
-                  if d.textlength(candidate, font=font) > width and line:
-                      lines.append(line)
-                      line = word
-                  else:
-                      line = candidate
-              if line:
-                  lines.append(line)
-              visible = lines[:limit]
-              if len(lines) > limit and visible:
-                  while visible[-1] and d.textlength(visible[-1] + "…", font=font) > width:
-                      visible[-1] = visible[-1][:-1]
-                  visible[-1] += "…"
-              return visible
-
-          d.rectangle((45,120,1035,250), fill="#c91e36")
-          d.text((540,185), "WORLD NEWS", font=big, fill="white", anchor="mm")
-
-          d.ellipse((250,340,830,920), outline="#527fae", width=5)
-          d.ellipse((395,340,685,920), outline="#527fae", width=3)
-          d.ellipse((250,485,830,775), outline="#527fae", width=3)
-          d.line((250,630,830,630), fill="#527fae", width=3)
-          d.text((540,630), "WN", font=big, fill="white", anchor="mm")
-
-          d.rectangle((55,960,1025,1040), fill="#c91e36")
-          label = cat.upper()
-          while d.textlength(label, font=medium) > 900:
-              label = label[:-2] + "…"
-          d.text((540,1000), label, font=medium, fill="white", anchor="mm")
-
-          y = 1090
-          for line in wrap(title, medium, 950, 5):
-              d.text((65,y), line, font=medium, fill="white")
-              y += 68
-
-          y = max(1480, y + 20)
-          d.line((65,y-24,1015,y-24), fill="#527fae", width=3)
-          for line in wrap(desc, summary_font, 950, 3):
-              d.text((65,y), line, font=summary_font, fill="#d7e5f5")
-              y += 55
-          d.text((65,1685), "Источник: " + urlsplit(link).netloc, font=small, fill="#b6d0e8")
-
-          d.rectangle((0,1730,1080,1920), fill="#c91e36")
-          d.text((540,1790), "ГЛАВНОЕ О СОБЫТИЯХ", font=small, fill="white", anchor="mm")
-          d.text((540,1850), "@publicnewsworl", font=medium, fill="white", anchor="mm")
-
-          im.save("card.png")
-
-          subprocess.run([
-              "ffmpeg","-y","-loop","1","-i","card.png",
-              "-i","voice.mp3","-c:v","libx264",
-              "-preset","fast","-tune","stillimage",
-              "-c:a","aac","-b:a","128k",
-              "-pix_fmt","yuv420p","-r","25",
-              "-movflags","+faststart","-shortest","news.mp4"
-          ], check=True)
-
-          with open("source.txt","w") as f:
-              f.write(title+"\n"+link)
-
-          token = os.environ["BOT_TOKEN"]
-          caption = "🎬 ВИДЕОНОВОСТИ\n\n"+title+"\n\nИсточник: "+link+"\n\n@publicnewsworl"
-
-          try:
-              with open("news.mp4","rb") as video:
-                  r = requests.post(
-                      f"https://api.telegram.org/bot{token}/sendVideo",
-                      data={
-                          "chat_id": "@publicnewsworl",
-                          "caption": caption,
-                          "supports_streaming": "true"
-                      },
-                      files={"video": video},
-                      timeout=90
-                  )
-          except requests.RequestException:
-              raise SystemExit("Telegram upload failed")
-
-          if not r.ok:
-              raise SystemExit("Telegram error: "+str(r.status_code))
-
-          print("Video published")
-          PY
-
-      - name: Save video
+        run: python scripts/video_news.py
+      - name: Save video artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -221,4 +35,11 @@ jobs:
           path: |
             news.mp4
             source.txt
+          if-no-files-found: ignore
           retention-days: 3
+      - name: Save published video history
+        if: always()
+        run: |
+          if [ -f video_history.json ]; then
+            python scripts/save_history.py video_history.json
+          fi
