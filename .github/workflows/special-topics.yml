@@ -89,7 +89,7 @@ jobs:
               r = requests.post("https://api.telegram.org/bot"+os.environ["BOT_TOKEN"]+"/sendMessage",json={"chat_id":"@publicnewsworl","text":msg,"parse_mode":"HTML","link_preview_options":{"is_disabled":True}},timeout=20)
               if not r.ok:
                   print("Telegram status:",r.status_code)
-                  continue
+                  raise SystemExit("Telegram rejected topic: "+str(r.status_code))
               seen.extend(keys)
               recent.append(title)
               state.write_text(json.dumps(seen[-20000:]))
@@ -98,11 +98,4 @@ jobs:
           PY
       - name: Save history
         if: always()
-        run: |
-          git config user.name "World News Topics"
-          git config user.email "news-bot@users.noreply.github.com"
-          if [ -f special_topics_history.json ]; then
-            git add published.json special_topics_history.json
-            git diff --cached --quiet || git commit -m "Update special topics history"
-            git push
-          fi
+        run: python scripts/save_history.py published.json special_topics_history.json

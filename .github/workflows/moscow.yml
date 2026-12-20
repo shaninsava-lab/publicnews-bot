@@ -201,7 +201,10 @@ jobs:
                       and "flash" in m["name"]
                       and not any(x in m["name"] for x in ("image", "audio", "tts", "live", "robot", "preview"))
                   ]
-                  return sorted(names, key=lambda n: ("lite" not in n, n), reverse=False)
+                  return sorted(
+                      (n for n in names if "flash-lite" in n),
+                      key=lambda n: (n != "models/gemini-3.1-flash-lite", "latest" not in n, n),
+                  )
               except Exception as e:
                   print("Model discovery failed:", type(e).__name__)
                   return []
@@ -509,11 +512,4 @@ jobs:
 
       - name: Save history
         if: always()
-        run: |
-          git config user.name "World News Moscow"
-          git config user.email "news-bot@users.noreply.github.com"
-          if [ -f moscow_history.json ]; then
-            git add published.json moscow_history.json
-            git diff --cached --quiet || git commit -m "Update Moscow news history"
-            git push
-          fi
+        run: python scripts/save_history.py published.json moscow_history.json

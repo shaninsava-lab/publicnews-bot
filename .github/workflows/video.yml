@@ -100,12 +100,15 @@ jobs:
           speech = speech.replace("BTC", "биткоин").replace("ETH", "эфириум")
 
           async def voice():
-              communicate = edge_tts.Communicate(
-                  speech,
-                  "ru-RU-SvetlanaNeural",
-                  rate="-20%"
-              )
-              await communicate.save("voice.mp3")
+              for name in ("ru-RU-SvetlanaNeural", "ru-RU-DmitryNeural", "ru-RU-SvetlanaNeural"):
+                  try:
+                      await edge_tts.Communicate(speech, name, rate="-20%").save("voice.mp3")
+                      if os.path.getsize("voice.mp3") > 0:
+                          return
+                  except Exception as exc:
+                      print("Voice unavailable:", name, type(exc).__name__)
+                  await asyncio.sleep(3)
+              raise RuntimeError("Voice generation failed after three attempts")
 
           asyncio.run(voice())
 
