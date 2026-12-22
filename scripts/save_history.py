@@ -17,7 +17,12 @@ def read(path):
 
 
 def merge(old, new, limit):
-    return list(dict.fromkeys([*old, *new]))[-limit:]
+    unique = {}
+    for item in [*old, *new]:
+        key = json.dumps(item, sort_keys=True, ensure_ascii=False)
+        unique.pop(key, None)
+        unique[key] = item
+    return list(unique.values())[-limit:]
 
 
 paths = sys.argv[1:]
