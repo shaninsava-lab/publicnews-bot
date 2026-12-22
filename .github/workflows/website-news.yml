@@ -312,6 +312,9 @@ jobs:
         with:
           path: ./site
 
+      - name: Wait for Pages artifact to become available
+        run: sleep 20
+
       - name: Deploy live website
         id: deployment
         uses: actions/deploy-pages@v4
