@@ -34,7 +34,7 @@ jobs:
           from zoneinfo import ZoneInfo
           from difflib import SequenceMatcher
           from bs4 import BeautifulSoup
-          from PIL import Image, ImageDraw, ImageFont
+          from scripts.news_photos import article_photo, telegram_photo
           from concurrent.futures import ThreadPoolExecutor
 
           token = os.environ["BOT_TOKEN"]
@@ -172,7 +172,9 @@ jobs:
                           "title": title,
                           "desc": desc,
                           "link": link,
-                          "source": name
+                          "source": name,
+                          "cat": "Москва",
+                          **article_photo(item, "Москва", title, name, link)
                       })
 
                   print(name, "eligible:", len(result))
@@ -292,107 +294,6 @@ jobs:
 
               return "«" + text + "»"
 
-          def picture(title, cat):
-              im = Image.new("RGB", (1280, 720))
-              d = ImageDraw.Draw(im)
-
-              for y in range(720):
-                  d.line(
-                      (0,y,1280,y),
-                      fill=(7+y//40,17+y//25,40+y//13)
-                  )
-
-              path = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-              brand = ImageFont.truetype(path, 54)
-              big = ImageFont.truetype(path, 46)
-              medium = ImageFont.truetype(path, 30)
-              small = ImageFont.truetype(path, 24)
-
-              for x in range(0,1280,80):
-                  d.line((x,0,x,720), fill="#193657")
-
-              for x,h,w in [
-                  (680,280,90),(790,390,95),
-                  (905,320,85),(1000,480,100),
-                  (1120,350,100)
-              ]:
-                  d.rectangle(
-                      (x,610-h,x+w,610),
-                      fill="#24486b"
-                  )
-                  for yy in range(630-h,580,40):
-                      for xx in range(x+15,x+w-10,25):
-                          d.rectangle(
-                              (xx,yy,xx+9,yy+15),
-                              fill="#416688"
-                          )
-
-              d.rectangle((40,35,500,115),fill="#d8203d")
-              d.text((55,43),"WORLD NEWS",font=brand,fill="white")
-
-              d.rectangle((500,35,760,115),fill="white")
-              d.text((520,57),"МОСКВА",font=medium,fill="#142b4b")
-
-              d.rectangle((40,155,650,210),fill="#2867bc")
-              d.text((55,164),cat,font=medium,fill="white")
-
-              d.rectangle((40,245,50,580),fill="#e82d45")
-
-              lines = []
-              line = ""
-
-              for word in title.split():
-                  test = (line+" "+word).strip()
-                  if d.textlength(test,font=big)>1120 and line:
-                      lines.append(line)
-                      line = word
-                  else:
-                      line = test
-
-              if line:
-                  lines.append(line)
-
-              if len(lines)>5:
-                  lines = lines[:5]
-                  while d.textlength(lines[-1]+"…",font=big)>1120:
-                      lines[-1] = lines[-1][:-1]
-                  lines[-1] += "…"
-
-              y = 245
-
-              for line in lines:
-                  d.text(
-                      (75,y),line,font=big,
-                      fill="white",
-                      stroke_width=2,
-                      stroke_fill="#0b172b"
-                  )
-                  y += 64
-
-              d.rectangle((0,610,1280,720),fill="#071326")
-              d.rectangle((0,610,1280,617),fill="#d8203d")
-
-              d.text((40,635),"МОСКВА • 24/7",font=medium,fill="white")
-              d.text((40,680),"@publicnewsworl",font=small,fill="#b6d0e8")
-
-              now = datetime.now(ZoneInfo("Europe/Moscow"))
-
-              d.text(
-                  (850,640),
-                  now.strftime("%d.%m.%Y | %H:%M МСК"),
-                  font=small,fill="white"
-              )
-
-              d.text(
-                  (850,680),"НОВОСТНАЯ КАРТОЧКА",
-                  font=small,fill="#b6d0e8"
-              )
-
-              buf = io.BytesIO()
-              im.save(buf,format="JPEG",quality=95)
-              buf.seek(0)
-              return buf
-
           with ThreadPoolExecutor(max_workers=8) as pool:
               news = [
                   item
@@ -446,6 +347,8 @@ jobs:
               '<a href="https://t.me/publicnewsworl">Подписаться</a>'
           )
 
+          picture, photo_credit = telegram_photo(item)
+          photo_note = "\n\n📷 " + html.escape(photo_credit)
           full = heading+"\n\n"+html.escape(article)+"\n\n"+footer
           short = heading+"\n\n"+footer
 
@@ -454,13 +357,13 @@ jobs:
                   api+"sendPhoto",
                   data={
                       "chat_id":channel,
-                      "caption":full if len(full)<1000 else short,
+                      "caption":(full if len(full+photo_note)<1000 else short)+photo_note,
                       "parse_mode":"HTML"
                   },
                   files={
                       "photo":(
                           "moscow.jpg",
-                          picture(title,cat),
+                          picture,
                           "image/jpeg"
                       )
                   },

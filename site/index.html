@@ -46,6 +46,7 @@
 <div class="wrap footer-top"><div><div class="footer-brand">WORLD <span>NEWS.</span></div><p>Откройте новость на WORLD NEWS, чтобы прочитать доступные подробности. Ссылка на первоисточник есть в каждом материале.</p><div class="footer-links"><a href="./about.html">О WORLD NEWS</a><a href="./sitemap.xml">Карта сайта</a><a href="https://t.me/publicnewsworl">Telegram ↗</a><a href="./feed.xml">RSS-лента ↗</a></div></div><div><div class="eyebrow">Разделы</div><div class="topic-links"><!-- topic-links:start --><!-- topic-links:end --></div></div></div>
 <div class="wrap footer-bottom">© <span id="year"></span> WORLD NEWS · Время публикации — МСК</div>
 </footer>
+<script src="./photo-fallback.js" defer></script>
 <script>
 const categories=["Все","Сохранённое","Россия","Мир","Политика","Экономика","Крипта","ИИ","Технологии","Спорт","Наука","Происшествия","ШоуБизнес","Игры"];
 const colors={"Россия":"#285db0","Мир":"#186ba5","Крипта":"#9b6b13","ИИ":"#7044bd","Экономика":"#167c63","Спорт":"#23864d","Технологии":"#187e99"};
@@ -78,7 +79,7 @@ let updatedText=sectionNote.textContent;
 const fallback=Array.from(news.querySelectorAll("article.card")).map(card=>{
 const meta=card.querySelector(".muted")?.textContent||"";
 const link=card.querySelector("h3 a");
-return {title:link?.textContent||"",link:card.dataset.original||link?.href||"",page:link?.href||"",cat:card.dataset.cat||meta.split(" · ")[0]||"Мир",source:card.dataset.source||meta.split(" · ")[1]||"",desc:card.querySelector("p")?.textContent||"",date:card.querySelector("time")?.textContent||"",stamp:Number(card.dataset.stamp)||0};
+return {title:link?.textContent||"",link:card.dataset.original||link?.href||"",page:link?.href||"",cat:card.dataset.cat||meta.split(" · ")[0]||"Мир",source:card.dataset.source||meta.split(" · ")[1]||"",desc:card.querySelector("p")?.textContent||"",date:card.querySelector("time")?.textContent||"",stamp:Number(card.dataset.stamp)||0,image:card.dataset.image||""};
 }).filter(a=>a.title);
 let articles=fallback;
 let saved=[];
@@ -102,6 +103,19 @@ return ["http:","https:"].includes(u.protocol)?u.href:null;
 }catch{return null}
 }
 function articleURL(a){return safeURL(a.page)||safeURL(a.link)}
+function fallbackPhoto(a){
+const key=a.cat==="Спорт"?"sport":(((a.title||"").toLowerCase().includes("москв"))?"moscow":(["ИИ","Технологии","Крипта","Наука","Игры"].includes(a.cat)?"technology":"earth"));
+return new URL(`./images/${key}.jpg`,location.href).href;
+}
+function storyPhoto(a,cls){
+const img=el("img","",cls);
+img.src=safeURL(a.image)||fallbackPhoto(a);
+img.dataset.fallback=fallbackPhoto(a);
+img.onerror=()=>{if(img.src!==img.dataset.fallback){img.src=img.dataset.fallback;img.alt="Иллюстративное фото к новости"}};
+img.alt=a.image_kind==="illustration"?"Иллюстративное фото к новости":"Фото к новости";
+img.loading="lazy";
+return img;
+}
 categories.forEach(cat=>{
 const b=el("button",cat);
 if(cat==="Сохранённое"){savedNav=b;b.textContent=`Сохранённое (${saved.length})`}
@@ -167,7 +181,7 @@ button.dataset.title=a.title;
 syncSaveButton(button);
 button.addEventListener("click",()=>{
 const exists=saved.some(item=>item.link===a.link);
-saved=exists?saved.filter(item=>item.link!==a.link):[{title:a.title,link:a.link,page:a.page,cat:a.cat,source:a.source,desc:a.desc,preview:a.preview,date:a.date,stamp:a.stamp},...saved].slice(0,100);
+saved=exists?saved.filter(item=>item.link!==a.link):[{title:a.title,link:a.link,page:a.page,cat:a.cat,source:a.source,desc:a.desc,preview:a.preview,date:a.date,stamp:a.stamp,image:a.image,image_kind:a.image_kind},...saved].slice(0,100);
 try{localStorage.setItem("worldnews-saved-v1",JSON.stringify(saved))}catch{}
 savedNav.textContent=`Сохранённое (${saved.length})`;
 if(selected==="Сохранённое")render();
@@ -194,6 +208,8 @@ if(!show)return;
 const lead=articles[0];
 feature.classList.toggle("single",articles.length===1);
 const main=el("div","","feature-main");
+main.append(storyPhoto(lead,"feature-photo"));
+if(lead.image_kind==="illustration")main.append(el("span","Иллюстративное фото","photo-label"));
 main.append(el("div","01 / Последнее сообщение","feature-kicker"));
 const copy=el("div","","feature-copy");
 copy.append(el("span",lead.cat||"Новости","feature-category"));
@@ -247,6 +263,8 @@ filtered.slice(0,visible).forEach((a,index)=>{
 const card=el("article","",`card${index===0&&!showingSaved&&!q?" lead":""}`);
 card.style.setProperty("--accent",colors[a.cat]||"#385b87");
 const art=el("div","","card-art");
+art.append(storyPhoto(a,"card-photo"));
+if(a.image_kind==="illustration")art.append(el("span","Иллюстративное фото","photo-label"));
 art.append(el("span",categoryMarks[a.cat]||"✦","card-art-mark"));
 art.append(el("span",String(index+1).padStart(2,"0"),"card-art-no"));
 card.append(art);

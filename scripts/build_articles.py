@@ -10,6 +10,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
+from news_photos import fallback, safe_photo_url
 
 
 SITE = Path(__file__).resolve().parents[1] / "site"
@@ -92,9 +93,19 @@ def build_page(article, all_articles):
         body = paragraphs(description)
     else:
         body = '<p>Источник опубликовал сообщение без подробного описания. Дополнительные сведения можно прочитать в исходном материале.</p>'
+    default_photo = fallback(article["cat"], article["title"])
+    image = escaped(article.get("image") if safe_photo_url(article.get("image")) else default_photo["image"])
+    fallback_image = escaped(default_photo["image"])
+    kind = article.get("image_kind", "illustration")
+    photo_label = "Иллюстративное фото — не место события" if kind == "illustration" else "Фото из публикации источника"
+    credit_url = escaped(article.get("image_credit_url") or default_photo["image_credit_url"])
+    credit = escaped(article.get("image_credit") or default_photo["image_credit"])
     visual = (
-        f'<div class="article-visual" aria-hidden="true"><span>WORLD NEWS</span><span class="visual-mark">{category}</span></div>'
-        if len(description.split()) >= 70 else ""
+        f'<figure class="article-photo"><img src="{image}" data-fallback="{fallback_image}" '
+        f'data-fallback-credit="{escaped(default_photo["image_credit"])}" '
+        f'data-fallback-credit-url="{escaped(default_photo["image_credit_url"])}" '
+        f'alt="Фото к материалу: {title}" fetchpriority="high">'
+        f'<figcaption>{photo_label} · <a href="{credit_url}" target="_blank" rel="noopener noreferrer">{credit}</a></figcaption></figure>'
     )
     related = related_stories(article, all_articles)
     return f'''<!doctype html>
@@ -113,6 +124,7 @@ def build_page(article, all_articles):
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{meta_description}">
 <meta property="og:url" content="{page_url}">
+<meta property="og:image" content="{image}">
 </head>
 <body>
 <header><div class="wrap top"><a class="brand" href="../">WORLD <span>NEWS.</span></a><a class="back" href="../">← К ленте</a></div></header>
@@ -132,6 +144,7 @@ def build_page(article, all_articles):
   <div class="return-link"><a href="../">← Вернуться ко всем новостям</a></div>
 </main>
 <footer><div class="wrap">© WORLD NEWS · Время публикации — МСК · <a href="../about.html">О проекте</a></div></footer>
+<script src="../photo-fallback.js" defer></script>
 </body>
 </html>
 '''

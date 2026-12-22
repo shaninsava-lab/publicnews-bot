@@ -6,6 +6,7 @@ on:
     paths:
       - "site/**"
       - "scripts/build_articles.py"
+      - "scripts/news_photos.py"
       - "scripts/indexnow.py"
       - ".github/workflows/website-news.yml"
   schedule:
@@ -45,6 +46,7 @@ jobs:
           from zoneinfo import ZoneInfo
           from bs4 import BeautifulSoup
           from concurrent.futures import ThreadPoolExecutor
+          from scripts.news_photos import article_photo, fallback
 
           feeds = [
               ("Новости","РИА Новости","https://ria.ru/export/rss2/archive/index.xml"),
@@ -122,7 +124,8 @@ jobs:
                           "cat":classify(title,default),
                           "source":name,
                           "stamp":stamp,
-                          "date":datetime.fromtimestamp(stamp,ZoneInfo("Europe/Moscow")).strftime("%d.%m.%Y %H:%M МСК")
+                          "date":datetime.fromtimestamp(stamp,ZoneInfo("Europe/Moscow")).strftime("%d.%m.%Y %H:%M МСК"),
+                          **article_photo(item, classify(title,default), title, name, link)
                       })
                   print(name,len(result))
               except Exception:
@@ -219,9 +222,14 @@ jobs:
               description = html.escape(article["preview"])
               date = html.escape(article["date"])
               card_class = "card lead" if index == 0 else "card"
+              image = html.escape(article["image"], quote=True)
+              fallback_image = html.escape(fallback(article["cat"], article["title"])["image"], quote=True)
+              photo_label = '<span class="photo-label">Иллюстративное фото</span>' if article["image_kind"] == "illustration" else ""
               markup.append(
                   f'<article class="{card_class}" data-original="{original}" data-cat="{category}" '
-                  f'data-source="{source}" data-stamp="{article["stamp"]}"><div class="content">'
+                  f'data-source="{source}" data-stamp="{article["stamp"]}" data-image="{image}">'
+                  f'<img class="static-photo" src="{image}" data-fallback="{fallback_image}" alt="Фото к новости" loading="lazy">{photo_label}'
+                  f'<div class="content">'
                   f'<div class="meta"><span class="badge">{category}</span><time>{date}</time></div>'
                   f'<h3><a href="{link}">{title}</a></h3>'
                   f'<p>{description}</p><div class="muted card-foot">Источник: {source}</div>'
@@ -255,8 +263,11 @@ jobs:
               sitemap_urls.append((url, True))
               cards = []
               for index, a in enumerate(items, 1):
+                  image = html.escape(a["image"], quote=True)
+                  fallback_image = html.escape(fallback(a["cat"], a["title"])["image"], quote=True)
+                  photo_label = '<span class="photo-label">Иллюстративное фото</span>' if a["image_kind"] == "illustration" else ""
                   cards.append(
-                      '<article class="story"><div class="story-meta"><span class="story-no">'
+                      '<article class="story"><img class="story-photo" src="'+image+'" data-fallback="'+fallback_image+'" alt="Фото к новости" loading="lazy">'+photo_label+'<div class="story-meta"><span class="story-no">'
                       +f'{index:02d}'+'</span><time>'+html.escape(a["date"])+'</time></div>'
                       '<h2><a href="'+html.escape(a["page"],quote=True)
                       +'">'
@@ -279,7 +290,7 @@ jobs:
                   '<p class="intro">Свежие сообщения по теме. Откройте новость, чтобы прочитать доступные подробности и перейти к первоисточнику.</p>'
                   '<div class="stories">'+''.join(cards)+'</div></main>'
                   '<footer><div class="wrap">WORLD NEWS · <a href="../">Вернуться ко всем новостям</a></div></footer>'
-                  '</body></html>'
+                  '<script src="../photo-fallback.js" defer></script></body></html>'
               )
               (topic_dir / (slug + ".html")).write_text(document, encoding="utf-8")
 

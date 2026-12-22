@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 4
     steps:
       - uses: actions/checkout@v4
-      - run: pip install requests feedparser beautifulsoup4
+      - run: pip install requests feedparser beautifulsoup4 pillow
       - env:
           BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: |
@@ -27,6 +27,7 @@ jobs:
           from difflib import SequenceMatcher
           import requests, feedparser
           from bs4 import BeautifulSoup
+          from scripts.news_photos import article_photo, telegram_photo
           feeds = {
               "РИА": "https://ria.ru/export/rss2/archive/index.xml",
               "ТАСС": "https://tass.ru/rss/v2.xml",
@@ -69,7 +70,9 @@ jobs:
                           continue
                       if any(SequenceMatcher(None,title.lower(),x.lower()).ratio()>.82 for x in recent[-100:]):
                           continue
-                      result.append((stamp,title,link,source,keys))
+                      cat = "Москва" if source == "Москва 24" else ("Технологии" if source in ("3DNews", "iXBT", "N+1") else "Мир")
+                      photo = {"title":title,"cat":cat,**article_photo(e,cat,title,source,link)}
+                      result.append((stamp,title,link,source,keys,photo))
               except Exception as e:
                   print(source,type(e).__name__)
               return result
@@ -84,9 +87,10 @@ jobs:
               if not candidates:
                   print("No candidates:",label)
                   continue
-              _,title,link,source,keys = candidates[0]
-              msg = f'<b>{label} | WORLD NEWS</b>\n\n<b>{html.escape(title[:500])}</b>\n\n🔗 <a href="{html.escape(link,quote=True)}">{html.escape(source)}</a>\n\n@publicnewsworl'
-              r = requests.post("https://api.telegram.org/bot"+os.environ["BOT_TOKEN"]+"/sendMessage",json={"chat_id":"@publicnewsworl","text":msg,"parse_mode":"HTML","link_preview_options":{"is_disabled":True}},timeout=20)
+              _,title,link,source,keys,photo = candidates[0]
+              picture, photo_credit = telegram_photo(photo)
+              msg = f'<b>{label} | WORLD NEWS</b>\n\n<b>{html.escape(title[:350])}</b>\n\n🔗 <a href="{html.escape(link,quote=True)}">{html.escape(source)}</a>\n\n📷 {html.escape(photo_credit)}\n\n@publicnewsworl'
+              r = requests.post("https://api.telegram.org/bot"+os.environ["BOT_TOKEN"]+"/sendPhoto",data={"chat_id":"@publicnewsworl","caption":msg,"parse_mode":"HTML"},files={"photo":("news.jpg",picture,"image/jpeg")},timeout=30)
               if not r.ok:
                   print("Telegram status:",r.status_code)
                   raise SystemExit("Telegram rejected topic: "+str(r.status_code))

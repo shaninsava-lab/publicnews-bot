@@ -35,7 +35,7 @@ jobs:
           from zoneinfo import ZoneInfo
           from difflib import SequenceMatcher
           from bs4 import BeautifulSoup
-          from PIL import Image, ImageDraw, ImageFont
+          from scripts.news_photos import article_photo, telegram_photo
           from concurrent.futures import ThreadPoolExecutor
 
           gemini = os.environ.get("GEMINI_KEY", "").strip()
@@ -62,21 +62,6 @@ jobs:
               ("Наука", "N+1", "https://nplus1.ru/rss"),
               ("Игры", "Игромания", "https://www.igromania.ru/rss/rss.xml")
           ]
-
-          colors = {
-              "Россия": "#2864b5",
-              "Мир": "#176aaf",
-              "Политика": "#a91e35",
-              "Экономика": "#07876c",
-              "Крипта": "#b87813",
-              "ИИ": "#7549cb",
-              "Технологии": "#087d9b",
-              "Спорт": "#23864d",
-              "Наука": "#5a62c7",
-              "Происшествия": "#c52c3b",
-              "ШоуБизнес": "#ad397e",
-              "Игры": "#6047bc"
-          }
 
           def clean(value):
               soup = BeautifulSoup(value or "", "html.parser")
@@ -163,7 +148,8 @@ jobs:
                           "desc": desc,
                           "link": link,
                           "cat": cat,
-                          "source": name
+                          "source": name,
+                          **article_photo(item, cat, title, name, link)
                       })
                   print(name, "eligible:", len(result))
               except Exception:
@@ -268,76 +254,6 @@ jobs:
                   print("Gemini failed:", type(e).__name__)
               return None
 
-          def make_picture(title, cat, source):
-              im = Image.new("RGB", (1280,720))
-              draw = ImageDraw.Draw(im)
-              for y in range(720):
-                  draw.line((0,y,1280,y), fill=(7+y//40,18+y//24,40+y//12))
-              path = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-              brand = ImageFont.truetype(path, 53)
-              font = ImageFont.truetype(path, 46)
-              medium = ImageFont.truetype(path, 30)
-              small = ImageFont.truetype(path, 24)
-              color = colors.get(cat, "#c51630")
-
-              for x in range(0,1280,80):
-                  draw.line((x,0,x,720), fill="#193657", width=1)
-              for y in range(0,720,80):
-                  draw.line((0,y,1280,y), fill="#193657", width=1)
-
-              draw.ellipse((730,80,1270,620), outline="#31567b", width=3)
-              draw.ellipse((865,80,1135,620), outline="#31567b", width=2)
-              draw.ellipse((730,220,1270,480), outline="#31567b", width=2)
-              draw.line((730,350,1270,350), fill="#31567b", width=2)
-              draw.line((1000,80,1000,620), fill="#31567b", width=2)
-
-              draw.rectangle((42,35,490,115), fill="#c91e36")
-              draw.text((58,43), "WORLD NEWS", font=brand, fill="white")
-              draw.rectangle((490,35,710,115), fill="#f3f6fa")
-              draw.text((510,59), "НОВОСТИ", font=medium, fill="#102442")
-
-              draw.rectangle((42,155,400,210), fill=color)
-              draw.text((57,164), cat.upper(), font=medium, fill="white")
-              draw.rectangle((42,245,52,580), fill="#e52b43")
-
-              lines = []
-              line = ""
-              for word in title.split():
-                  candidate = (line + " " + word).strip()
-                  if draw.textlength(candidate, font=font) > 1120 and line:
-                      lines.append(line)
-                      line = word
-                  else:
-                      line = candidate
-              if line:
-                  lines.append(line)
-
-              if len(lines) > 5:
-                  lines = lines[:5]
-                  while draw.textlength(lines[-1]+"…", font=font) > 1120:
-                      lines[-1] = lines[-1][:-1]
-                  lines[-1] += "…"
-
-              y = 245
-              for line in lines:
-                  draw.text((75,y), line, font=font, fill="white",
-                            stroke_width=2, stroke_fill="#0b1830")
-                  y += 63
-
-              draw.rectangle((0,610,1280,720), fill="#071126")
-              draw.rectangle((0,610,1280,616), fill="#d8243c")
-              draw.text((45,635), "@publicnewsworl", font=medium, fill="white")
-              now = datetime.now(ZoneInfo("Europe/Moscow"))
-              draw.text((840,640), now.strftime("%d.%m.%Y | %H:%M МСК"),
-                        font=small, fill="#b9d6f0")
-              draw.text((45,680), "ИНФОРМАЦИЯ 24/7", font=small, fill="#9bb9d8")
-              draw.text((840,680), "НОВОСТНАЯ КАРТОЧКА", font=small, fill="#9bb9d8")
-
-              buffer = io.BytesIO()
-              im.save(buffer, format="JPEG", quality=95)
-              buffer.seek(0)
-              return buffer
-
           with ThreadPoolExecutor(max_workers=10) as pool:
               news = [item for group in pool.map(collect, feeds) for item in group]
 
@@ -367,8 +283,10 @@ jobs:
               '<a href="https://t.me/publicnewsworl">Подписаться</a>'
           )
 
-          long_caption = len(caption) >= 1000
-          photo_caption = caption if not long_caption else f"<b>{html.escape(title)}</b>\n\n🔗 <a href=\"{link}\">{html.escape(item['source'])}</a>"
+          picture, photo_credit = telegram_photo(item)
+          credit_line = "\n\n📷 " + html.escape(photo_credit)
+          long_caption = len(caption + credit_line) >= 1000
+          photo_caption = (caption if not long_caption else f"<b>{html.escape(title)}</b>\n\n🔗 <a href=\"{link}\">{html.escape(item['source'])}</a>") + credit_line
           try:
               response = requests.post(
                   api + "sendPhoto",
@@ -378,7 +296,7 @@ jobs:
                       "parse_mode": "HTML"
                   },
                   files={
-                      "photo": ("news.jpg", make_picture(title, cat, item["source"]), "image/jpeg")
+                      "photo": ("news.jpg", picture, "image/jpeg")
                   },
                   timeout=30
               )
