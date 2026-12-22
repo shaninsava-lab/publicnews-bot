@@ -13,7 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - run: pip install requests feedparser beautifulsoup4
+      - uses: actions/checkout@v4
+      - run: pip install requests feedparser beautifulsoup4 pillow
       - env:
           BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: |
@@ -23,6 +24,7 @@ jobs:
           from bs4 import BeautifulSoup
           from difflib import SequenceMatcher
           from concurrent.futures import ThreadPoolExecutor
+          from scripts.news_photos import card_jpeg
           feeds = [
               ("РИА", "https://ria.ru/export/rss2/archive/index.xml"),
               ("ТАСС", "https://tass.ru/rss/v2.xml"),
@@ -66,8 +68,16 @@ jobs:
           for i, (_, title, link, source) in enumerate(selected, 1):
               lines.append(f'{i}. <a href="{html.escape(link, quote=True)}">{html.escape(title[:300])}</a> — {html.escape(source)}')
           lines.append("#Дайджест | @publicnewsworl")
-          r = requests.post("https://api.telegram.org/bot"+os.environ["BOT_TOKEN"]+"/sendMessage", json={"chat_id":"@publicnewsworl","text":"\n\n".join(lines),"parse_mode":"HTML","link_preview_options":{"is_disabled":True}}, timeout=25)
-          if not r.ok:
-              raise SystemExit("Telegram status: "+str(r.status_code))
-          print("Digest published")
+          api = "https://api.telegram.org/bot"+os.environ["BOT_TOKEN"]+"/"
+          card = card_jpeg({"cat":"ДАЙДЖЕСТ","title":"Главное за час","source":"WORLD NEWS"})
+          photo = requests.post(api+"sendPhoto", data={"chat_id":"@publicnewsworl","caption":"🕐 ГЛАВНОЕ ЗА ЧАС | WORLD NEWS\n\n📰 Новостная карточка WORLD NEWS"}, files={"photo":("digest.jpg",card,"image/jpeg")}, timeout=30)
+          photo.raise_for_status()
+          photo_result = photo.json()
+          if not photo_result.get("ok"):
+              raise SystemExit("Telegram rejected digest card")
+          r = requests.post(api+"sendMessage", json={"chat_id":"@publicnewsworl","text":"\n\n".join(lines),"parse_mode":"HTML","reply_parameters":{"message_id":photo_result["result"]["message_id"]},"link_preview_options":{"is_disabled":True}}, timeout=25)
+          r.raise_for_status()
+          if not r.json().get("ok"):
+              raise SystemExit("Telegram rejected digest text")
+          print("Digest published with WORLD NEWS card")
           PY
