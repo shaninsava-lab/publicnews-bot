@@ -16,120 +16,8 @@
 <meta property="og:title" content="WORLD NEWS — свежие новости России и мира">
 <meta property="og:description" content="Новости России и мира со ссылками на источники. Лента обновляется в течение дня.">
 <meta property="og:url" content="https://shaninsava-lab.github.io/publicnews-bot/">
-<style>
-:root{--bg:#0b1220;--panel:#111d30;--text:#f5f3ed;--muted:#a8b5c7;--line:#2b3b52;--red:#ee4050;--soft:#1b2b43;--glow:#203b58}
-body.light{--bg:#f5f2ea;--panel:#fffefa;--text:#172133;--muted:#5d6b7c;--line:#d9dce1;--red:#c82c42;--soft:#f0f0ec;--glow:#e5eaf0}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 Arial,Helvetica,sans-serif}
-a{color:inherit}
-button{font:inherit;cursor:pointer}
-button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #82c5ff;outline-offset:3px}
-[hidden]{display:none!important}
-.wrap{max-width:1280px;margin:auto;padding:0 28px}
-.muted{color:var(--muted);font-size:13px}
-.eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
-header{border-bottom:1px solid var(--line);background:var(--panel)}
-.utility,.masthead,.nav-row{display:flex;align-items:center;justify-content:space-between;gap:20px}
-.utility{min-height:42px;border-bottom:1px solid var(--line);font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-.utility-left,.utility-links{display:flex;align-items:center;gap:20px}
-.utility-links a{text-decoration:none}
-.utility-links a:hover{color:var(--text)}
-.live{color:var(--red);display:flex;align-items:center;gap:8px}
-.live:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 0 4px #ee405027}
-.masthead{padding:26px 0 24px;align-items:end}
-.brand{margin:0;font:900 clamp(46px,7.7vw,108px)/.82 Arial,Helvetica,sans-serif;letter-spacing:-.085em}
-.brand span{display:block}
-.brand span:last-child{color:var(--red)}
-.brand-dot{display:inline!important;color:var(--text)}
-.masthead-right{text-align:right;max-width:270px}
-.masthead-right p{margin:0 0 13px;color:var(--muted)}
-.edition{font-weight:800;letter-spacing:.1em;text-transform:uppercase;font-size:11px}
-.nav-shell{border-top:1px solid var(--line)}
-.nav-row{min-width:0}
-nav{display:flex;gap:4px;overflow:auto;scrollbar-width:thin;min-width:0;flex:1}
-nav button{flex:none;white-space:nowrap;padding:14px 11px;background:none;border:0;border-bottom:3px solid transparent;color:var(--muted);font-size:13px;font-weight:800}
-nav button:hover{color:var(--text)}
-nav button.active{color:var(--text);border-color:var(--red)}
-.theme{flex:none;width:38px;height:38px;border:1px solid var(--line);background:var(--soft);color:var(--text);border-radius:50%}
-main{padding-top:26px!important}
-.cover-label{display:flex;align-items:center;gap:12px;margin:0 0 12px;color:var(--muted)}
-.cover-label:after{content:"";height:1px;flex:1;background:var(--line)}
-.feature{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,.8fr);gap:12px;min-height:450px}
-.feature.single{grid-template-columns:1fr}
-.feature-main{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;min-width:0;padding:28px 34px;background:linear-gradient(125deg,#15283f 2%,#1b4563 62%,#843d50 150%);color:#fff}
-.feature-main:before{content:"";position:absolute;right:-130px;top:-120px;width:480px;height:480px;border:1px solid #ffffff36;border-radius:50%;box-shadow:0 0 0 47px #ffffff0b,0 0 0 98px #ffffff0a,0 0 0 150px #ffffff08;pointer-events:none}
-.feature-main:after{content:"";position:absolute;right:45px;top:38px;width:200px;height:200px;border:1px solid #ffffff24;border-radius:50%;transform:rotate(-24deg) scaleX(.42);pointer-events:none}
-.feature-kicker,.feature-copy{position:relative;z-index:1}
-.feature-kicker{display:flex;align-items:center;gap:12px;font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
-.feature-kicker:before{content:"";width:24px;height:3px;background:var(--red)}
-.feature-copy{max-width:760px}
-.feature-category{display:inline-block;margin-bottom:16px;color:#fff;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
-.feature-copy h2{margin:0;font:700 clamp(30px,3.8vw,57px)/1.08 Georgia,'Times New Roman',serif;letter-spacing:-.035em;overflow-wrap:anywhere}
-.feature-copy h2 a{text-decoration:none}
-.feature-copy h2 a:hover{text-decoration:underline;text-decoration-color:var(--red)}
-.feature-copy p{max-width:680px;margin:17px 0 20px;color:#dce7ee;font-size:16px}
-.feature-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #ffffff45;padding-top:13px;color:#dce7ee;font-size:12px}
-.feature-side{display:flex;flex-direction:column;min-width:0;background:var(--panel);border:1px solid var(--line)}
-.feature-side-head{padding:18px 22px;border-bottom:1px solid var(--line);color:var(--red)}
-.feature-side-item{display:flex;flex-direction:column;flex:1;min-height:0;padding:21px 22px;border-bottom:1px solid var(--line)}
-.feature-side-item:last-child{border:0}
-.feature-side-item .number{color:var(--red);font-size:11px;font-weight:900;letter-spacing:.15em}
-.feature-side-item h3{margin:10px 0 14px;font:700 clamp(19px,1.8vw,24px)/1.23 Georgia,'Times New Roman',serif;overflow-wrap:anywhere}
-.feature-side-item h3 a{text-decoration:none}
-.feature-side-item h3 a:hover{text-decoration:underline}
-.feature-side-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;color:var(--muted);font-size:12px}
-.feature-side-foot span{min-width:0;overflow-wrap:anywhere}
-.section-head{display:flex;align-items:end;justify-content:space-between;gap:18px;margin-top:54px;border-top:2px solid var(--text);padding-top:18px}
-.section-head h2{font:700 clamp(31px,4vw,50px)/1 Georgia,'Times New Roman',serif;letter-spacing:-.04em;margin:0}
-.section-head p{margin:0 0 3px}
-.tools{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:24px 0 18px}
-.search-wrap{display:flex;align-items:center;flex:1;max-width:610px;background:var(--panel);border:1px solid var(--line)}
-.search-wrap:before{content:"⌕";padding-left:16px;color:var(--muted);font-size:26px;line-height:1}
-.search{width:100%;min-width:0;padding:13px;background:transparent;color:var(--text);border:0;font-size:15px}
-.search:focus{outline:0}
-.search-wrap:focus-within{outline:2px solid #82c5ff}
-.clear{border:0;background:transparent;color:var(--text);padding:8px 12px}
-.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.card{--accent:#4a7190;min-width:0;min-height:290px;background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);display:flex;flex-direction:column;transition:transform .15s ease,border-color .15s ease}
-.card:hover{transform:translateY(-3px);border-color:var(--accent)}
-.card.lead{grid-column:span 2;min-height:330px}
-.content{padding:22px;display:flex;flex-direction:column;flex:1}
-.content h3{font:700 clamp(20px,1.8vw,25px)/1.24 Georgia,'Times New Roman',serif;margin:17px 0 12px;overflow-wrap:anywhere}
-.card.lead h3{font-size:clamp(25px,2.6vw,34px)}
-.content p{margin:0 0 18px;color:var(--muted);font-size:14px}
-.meta{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--muted);font-size:11px}
-.badge{color:var(--accent);font-size:11px;font-weight:900;letter-spacing:.1em;text-transform:uppercase}
-.card-foot{margin-top:auto;padding-top:14px;border-top:1px solid var(--line)}
-.card-actions{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.card-actions .muted{min-width:0;overflow-wrap:anywhere}
-.save-btn{padding:7px 10px;white-space:nowrap;font-size:12px;font-weight:800;background:transparent;color:inherit;border:1px solid currentColor}
-.save-btn[aria-pressed="true"]{color:var(--red)}
-.feature-main .save-btn{color:#fff;border-color:#ffffff80}
-.feature-main .save-btn[aria-pressed="true"]{color:#fff;background:#ffffff30}
-.content a{text-decoration:none}
-.content a:hover{text-decoration:underline;text-decoration-color:var(--red)}
-.empty{grid-column:1/-1;padding:35px;background:var(--panel);border:1px solid var(--line)}
-.more-wrap{text-align:center;margin:30px 0 8px}
-.more-wrap button{padding:13px 26px;background:transparent;border:1px solid var(--line);color:var(--text);font-weight:800}
-.more-wrap button:hover{border-color:var(--red)}
-.update-banner{position:fixed;z-index:30;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:min(470px,calc(100% - 32px));padding:12px 14px 12px 18px;background:var(--red);color:#fff;box-shadow:0 14px 40px #0008;font-size:14px;font-weight:800}
-.update-banner span{flex:1}
-.update-banner button{padding:8px 11px;border:1px solid #fff;background:#fff;color:#172133;font-size:12px;font-weight:800}
-.update-banner .dismiss-update{background:transparent;color:#fff;border-color:#ffffff75}
-footer{margin-top:74px;border-top:1px solid var(--line);background:var(--panel)}
-.footer-top{display:grid;grid-template-columns:minmax(190px,1fr) 2fr;gap:40px;padding-top:40px;padding-bottom:35px}
-.footer-brand{font-size:27px;font-weight:900;letter-spacing:-.06em;line-height:1}
-.footer-brand span{color:var(--red)}
-.footer-top p{color:var(--muted);font-size:13px;max-width:250px}
-.footer-links{display:flex;flex-wrap:wrap;gap:12px 25px;margin-top:18px;font-size:13px}
-.footer-links a,.topic-links a{color:var(--muted);text-decoration:none}
-.footer-links a:hover,.topic-links a:hover{color:var(--text);text-decoration:underline}
-.topic-links{display:flex;flex-wrap:wrap;gap:9px 19px;margin-top:12px;font-size:13px}
-.footer-bottom{border-top:1px solid var(--line);padding-top:16px;padding-bottom:22px;color:var(--muted);font-size:12px}
-@media(max-width:950px){.feature{grid-template-columns:1fr}.feature-main{min-height:405px}.feature-side{display:grid;grid-template-columns:repeat(2,1fr)}.feature-side-head{grid-column:1/-1}.feature-side-item:first-of-type{border-right:1px solid var(--line)}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:650px){.wrap{padding-left:16px;padding-right:16px}.utility-links{display:none}.utility{font-size:10px}.masthead{padding:21px 0}.brand{font-size:clamp(47px,12vw,72px)}.masthead-right{max-width:130px;font-size:12px}.masthead-right p{display:none}.edition{font-size:10px}.feature-main{min-height:390px;padding:25px 22px}.feature-copy h2{font-size:clamp(29px,8vw,44px)}.feature-side{display:block}.feature-side-item{min-height:175px}.feature-side-item:first-of-type{border-right:0}.grid{grid-template-columns:1fr}.card.lead{grid-column:auto}.card{min-height:240px}.section-head{display:block;margin-top:40px}.section-head p{margin-top:10px}.tools{display:block}.tools #status{margin:11px 0 0}.footer-top{grid-template-columns:1fr;gap:20px}.feature-foot{align-items:flex-start;flex-direction:column}}
-@media(prefers-reduced-motion:reduce){.card{transition:none}.card:hover{transform:none}}
-</style>
+<link rel="stylesheet" href="./index.css">
+
 </head>
 <body>
 <header>
@@ -143,8 +31,11 @@ footer{margin-top:74px;border-top:1px solid var(--line);background:var(--panel)}
 <div class="nav-shell"><div class="wrap nav-row"><nav id="nav" aria-label="Рубрики новостей"></nav><button class="theme" id="theme" aria-label="Сменить тему">◐</button></div></div>
 </header>
 <main class="wrap">
+<div class="edition-strip"><div><span class="edition-marker">WORLD NEWS / ЕЖЕДНЕВНЫЙ ОБЗОР</span><strong id="edition-date"></strong></div><div class="edition-stats"><span id="story-count">Новости дня</span><span class="edition-separator" aria-hidden="true"></span><span id="source-count">Источники</span></div></div>
+<div class="news-flash" id="news-flash" hidden><span class="flash-label"><span class="flash-dot" aria-hidden="true"></span>СЕЙЧАС</span><div class="flash-items" id="flash-items"></div></div>
 <div class="cover-label eyebrow" id="cover-label" hidden>Первая полоса</div>
 <section class="feature" id="feature" aria-label="Главные новости" hidden></section>
+<section class="topics-overview" id="topics-overview" aria-label="Обзор рубрик" hidden><div class="topics-heading"><div><span class="eyebrow">Навигатор</span><h2>О чём пишут сегодня</h2></div><p>Выберите тему и откройте нужные новости</p></div><div class="topics-grid" id="topics-grid"></div></section>
 <div class="section-head"><h2 id="section-title">Лента новостей</h2><p class="muted" id="section-note">Лента обновлена: <!-- updated:start -->ожидается обновление<!-- updated:end --></p></div>
 <div class="tools"><div class="search-wrap"><input class="search" id="search" type="search" placeholder="Поиск по заголовкам и описаниям" aria-label="Поиск новостей"><button class="clear" id="clear-search" type="button" aria-label="Очистить поиск" hidden>✕</button></div><p class="muted" id="status" role="status" aria-live="polite"></p></div>
 <div class="grid" id="news"><!-- static-news:start --><!-- static-news:end --></div>
@@ -179,6 +70,10 @@ const sectionTitle=document.getElementById("section-title");
 const sectionNote=document.getElementById("section-note");
 const updateBanner=document.getElementById("update-banner");
 const updateText=document.getElementById("update-text");
+const newsFlash=document.getElementById("news-flash");
+const flashItems=document.getElementById("flash-items");
+const topicsOverview=document.getElementById("topics-overview");
+const topicsGrid=document.getElementById("topics-grid");
 let updatedText=sectionNote.textContent;
 const fallback=Array.from(news.querySelectorAll("article.card")).map(card=>{
 const meta=card.querySelector(".muted")?.textContent||"";
@@ -192,6 +87,8 @@ const stored=JSON.parse(localStorage.getItem("worldnews-saved-v1")||"[]");
 if(Array.isArray(stored))saved=stored.filter(a=>a&&typeof a.title==="string"&&typeof a.link==="string"&&safeURL(a.link)).slice(0,100);
 }catch{}
 let savedNav;
+const categoryMarks={"Россия":"RU","Мир":"🌐","Политика":"01","Экономика":"↗","Крипта":"₿","ИИ":"AI","Технологии":"⌘","Спорт":"↗","Наука":"✦","Происшествия":"!","ШоуБизнес":"★","Игры":"◆"};
+function plural(n,one,few,many){return n%10===1&&n%100!==11?one:n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?few:many}
 function el(tag,text,cls){
 const e=document.createElement(tag);
 if(text)e.textContent=text;
@@ -210,13 +107,49 @@ if(cat==="Сохранённое"){savedNav=b;b.textContent=`Сохранённ�
 b.classList.toggle("active",cat===selected);
 b.setAttribute("aria-pressed",String(cat===selected));
 b.onclick=()=>{
-selected=cat;
-visible=24;
-nav.querySelectorAll("button").forEach(x=>{x.classList.toggle("active",x===b);x.setAttribute("aria-pressed",String(x===b))});
-render();
+selectCategory(cat);
 };
 nav.append(b);
 });
+function selectCategory(cat){
+selected=cat;
+visible=24;
+nav.querySelectorAll("button").forEach(x=>{const active=x.textContent===cat||cat==="Сохранённое"&&x===savedNav;x.classList.toggle("active",active);x.setAttribute("aria-pressed",String(active))});
+render();
+if(cat!=="Все")document.getElementById("section-title").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function renderDiscovery(){
+const count=articles.length;
+document.getElementById("story-count").textContent=`${count} ${plural(count,"новость","новости","новостей")}`;
+const sourceCount=new Set(articles.map(a=>a.source).filter(Boolean)).size;
+document.getElementById("source-count").textContent=`${sourceCount} ${plural(sourceCount,"источник","источника","источников")}`;
+document.getElementById("edition-date").textContent=new Date().toLocaleDateString("ru-RU",{timeZone:"Europe/Moscow",weekday:"long",day:"numeric",month:"long"});
+flashItems.replaceChildren();
+articles.slice(0,4).forEach((a,index)=>{
+const item=el("a",a.title,"flash-item");
+const url=safeURL(a.link);
+if(!url)return;
+item.href=url;item.target="_blank";item.rel="noopener noreferrer";
+item.prepend(el("span",String(index+1).padStart(2,"0"),"flash-number"));
+flashItems.append(item);
+});
+newsFlash.hidden=!flashItems.childElementCount;
+topicsGrid.replaceChildren();
+const counts=new Map();
+articles.forEach(a=>counts.set(a.cat,(counts.get(a.cat)||0)+1));
+const top=[...counts].filter(([cat])=>cat&&cat!=="Все").sort((a,b)=>b[1]-a[1]).slice(0,4);
+top.forEach(([cat,total],index)=>{
+const button=el("button","","topic-tile");button.type="button";
+button.style.setProperty("--topic-color",colors[cat]||["#d1593e","#386c8f","#697a4c","#7b6793"][index]);
+button.append(el("span",categoryMarks[cat]||"✦","topic-symbol"));
+button.append(el("span",cat,"topic-name"));
+button.append(el("span",`${total} ${plural(total,"материал","материала","материалов")} →`,"topic-count"));
+button.setAttribute("aria-label",`${cat}: ${total} ${plural(total,"материал","материала","материалов")}`);
+button.addEventListener("click",()=>selectCategory(cat));
+topicsGrid.append(button);
+});
+topicsOverview.hidden=!top.length;
+}
 function syncSaveButton(button){
 const exists=saved.some(item=>item.link===button.dataset.link);
 button.textContent=exists?"Сохранено":"Сохранить";
@@ -291,6 +224,7 @@ feature.append(side);
 }
 function render(){
 news.replaceChildren();
+renderDiscovery();
 const q=search.value.toLowerCase().trim();
 clearSearch.hidden=!search.value;
 const showingSaved=selected==="Сохранённое";
@@ -308,9 +242,13 @@ news.append(el("div",message,"empty"));
 return;
 }
 const fragment=document.createDocumentFragment();
-filtered.slice(0,visible).forEach(a=>{
-const card=el("article","","card");
+filtered.slice(0,visible).forEach((a,index)=>{
+const card=el("article","",`card${index===0&&!showingSaved&&!q?" lead":""}`);
 card.style.setProperty("--accent",colors[a.cat]||"#385b87");
+const art=el("div","","card-art");
+art.append(el("span",categoryMarks[a.cat]||"✦","card-art-mark"));
+art.append(el("span",String(index+1).padStart(2,"0"),"card-art-no"));
+card.append(art);
 const content=el("div","","content");
 const meta=el("div","","meta");
 meta.append(el("span",a.cat||"Новости","badge"));
@@ -331,11 +269,19 @@ news.append(fragment);
 search.addEventListener("input",()=>{visible=24;render()});
 clearSearch.addEventListener("click",()=>{search.value="";visible=24;render();search.focus()});
 more.addEventListener("click",()=>{visible+=24;render()});
-document.getElementById("theme").onclick=()=>{
-document.body.classList.toggle("light");
-try{localStorage.setItem("theme",document.body.classList.contains("light")?"light":"dark")}catch{}
+const themeButton=document.getElementById("theme");
+function syncTheme(){
+const dark=document.body.classList.contains("dark");
+themeButton.setAttribute("aria-label",dark?"Включить светлую тему":"Включить тёмную тему");
+themeButton.setAttribute("aria-pressed",String(dark));
+}
+themeButton.onclick=()=>{
+document.body.classList.toggle("dark");
+try{localStorage.setItem("theme",document.body.classList.contains("dark")?"dark":"light")}catch{}
+syncTheme();
 };
-try{if(localStorage.getItem("theme")==="light")document.body.classList.add("light")}catch{}
+try{if(localStorage.getItem("theme")==="dark")document.body.classList.add("dark")}catch{}
+syncTheme();
 document.getElementById("year").textContent=new Date().getFullYear();
 function clock(){
 document.getElementById("clock").textContent=new Date().toLocaleString("ru-RU",{timeZone:"Europe/Moscow",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"})+" МСК";

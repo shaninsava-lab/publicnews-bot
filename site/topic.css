@@ -37,3 +37,43 @@ footer a{color:#f5f3ed}
 .about-actions a{padding:12px 16px;border:1px solid #2b3b52;background:#17263b;text-decoration:none;font-size:13px;font-weight:800}
 .about-actions a:hover{border-color:#ee4050}
 @media(max-width:650px){.wrap{padding:0 16px}.top{min-height:70px}.brand{font-size:25px}main{padding-top:35px!important}.stories,.about-grid{grid-template-columns:1fr}.story:first-child,.about-panel:first-child{grid-column:auto}.story{min-height:220px;padding:20px}}
+
+/* Match the main edition */
+:root{color-scheme:light}
+body{background:#f2f0e9;color:#172335}
+.wrap{max-width:1260px;padding-left:36px;padding-right:36px}
+header{background:#101d2d;border-color:#344353;color:#f7f5ed}
+.top{min-height:110px}
+.brand{font-size:38px;letter-spacing:-.08em}
+.brand span{color:#f15a5e}
+.back{color:#c9d4dc}
+main{padding-top:60px!important}
+.kicker{color:#cb3047}
+h1{font-size:clamp(56px,7vw,100px);letter-spacing:-.07em;line-height:1.02}
+.intro{color:#58667a;font-size:17px;max-width:760px;line-height:1.7}
+.stories{gap:16px}
+.story{position:relative;overflow:hidden;background:#fffefa;border-color:#d6d9d8;border-top:0;min-height:285px;padding:26px 30px;box-shadow:0 4px 14px #101d2d08}
+.story:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:#cb3047}
+.story:first-child{background:radial-gradient(circle at 84% 28%,#205570 0,transparent 40%),linear-gradient(125deg,#10243a,#12374e);color:#fff;min-height:330px}
+.story:first-child:after{content:"";position:absolute;right:-80px;top:-160px;width:460px;height:460px;border:1px solid #ffffff3b;border-radius:50%;box-shadow:0 0 0 44px #ffffff0b,0 0 0 88px #ffffff09;pointer-events:none}
+.story-meta,.story p,.story small{color:#58667a}
+.story:first-child .story-meta,.story:first-child p,.story:first-child small{color:#dbe7ec}
+.story-no{color:#cb3047}
+.story:first-child .story-no{color:#f15a5e}
+.story h2{position:relative;z-index:1;margin-top:28px;text-wrap:balance}
+.story p{position:relative;z-index:1;line-height:1.65}
+.story small{border-color:#d6d9d8}
+.story:first-child small{border-color:#ffffff45}
+.story h2 a:hover{text-decoration:underline}
+footer{background:#101d2d;border-color:#344353;color:#c2cdd4}
+footer a{color:#fff}
+.about-main{max-width:1090px}
+.about-main .intro{color:#58667a}
+.about-grid{gap:16px}
+.about-panel{background:#fffefa;border-color:#d6d9d8;border-top:0;border-left:4px solid #cb3047;padding:30px;box-shadow:0 4px 14px #101d2d08}
+.about-panel:first-child{background:#10263b;color:#fff;border-left-color:#f15a5e}
+.about-panel p{color:#58667a;line-height:1.65}
+.about-panel:first-child p{color:#dbe7ec}
+.about-actions a{background:#fffefa;border-color:#d6d9d8;color:#172335}
+.about-actions a:hover{border-color:#cb3047}
+@media(max-width:700px){.wrap{padding-left:17px;padding-right:17px}.top{min-height:82px}.brand{font-size:29px}main{padding-top:38px!important}.story{padding:22px;min-height:240px}.story:first-child{min-height:300px}.about-panel{padding:23px}.intro{font-size:15px}}
