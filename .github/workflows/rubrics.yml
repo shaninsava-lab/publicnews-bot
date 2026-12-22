@@ -17,8 +17,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
       - name: Install
-        run: pip install requests feedparser beautifulsoup4
+        run: pip install requests feedparser beautifulsoup4 pillow
 
       - name: Publish rubric
         env:
@@ -30,6 +31,7 @@ jobs:
           from datetime import datetime
           from zoneinfo import ZoneInfo
           from bs4 import BeautifulSoup
+          from scripts.news_photos import card_jpeg
 
           token = os.environ["BOT_TOKEN"]
           channel = "@publicnewsworl"
@@ -80,6 +82,7 @@ jobs:
 
           if now.hour == 9:
               lines = ["<b>₿ КРИПТОРЫНОК СЕГОДНЯ</b>"]
+              card_title = "Крипторынок сегодня"
               for symbol in ["BTC", "ETH", "SOL", "TON", "BNB"]:
                   try:
                       r = requests.get(
@@ -103,6 +106,7 @@ jobs:
                   now.hour,
                   ("📰 НОВОСТНОЙ ДАЙДЖЕСТ", ["Россия и мир", "ИИ", "Криптовалюты"])
               )
+              card_title = heading.split(" ", 1)[-1]
               lines = [f"<b>{heading}</b>"]
               for category in categories:
                   items = headlines(category, 2 if len(categories)>3 else 3)
@@ -118,19 +122,24 @@ jobs:
           text = "\n\n".join(lines)
 
           try:
-              r = requests.post(
-                  f"https://api.telegram.org/bot{token}/sendMessage",
-                  json={
-                      "chat_id": channel,
-                      "text": text,
-                      "parse_mode": "HTML",
-                      "link_preview_options": {"is_disabled": True}
-                  },
-                  timeout=25
-              )
+              api = f"https://api.telegram.org/bot{token}/"
+              card = card_jpeg({"cat":"ОБЗОР","title":card_title,"source":"WORLD NEWS"})
+              photo = requests.post(api+"sendPhoto", data={"chat_id":channel,"caption":heading if now.hour != 9 else "₿ КРИПТОРЫНОК СЕГОДНЯ"}, files={"photo":("rubric.jpg",card,"image/jpeg")}, timeout=30)
+              photo.raise_for_status()
+              photo_result = photo.json()
+              if not photo_result.get("ok"):
+                  raise SystemExit("Telegram rejected rubric card")
+              r = requests.post(api+"sendMessage", json={
+                  "chat_id": channel,
+                  "text": text,
+                  "parse_mode": "HTML",
+                  "reply_parameters": {"message_id": photo_result["result"]["message_id"]},
+                  "link_preview_options": {"is_disabled": True}
+              }, timeout=25)
           except requests.RequestException:
               raise SystemExit("Telegram connection failed")
-          if not r.ok:
-              raise SystemExit("Telegram error: "+str(r.status_code))
-          print("Rubric published")
+          r.raise_for_status()
+          if not r.json().get("ok"):
+              raise SystemExit("Telegram rejected rubric text")
+          print("Rubric published with WORLD NEWS card")
           PY
