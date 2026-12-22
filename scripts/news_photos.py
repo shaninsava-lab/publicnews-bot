@@ -2,6 +2,7 @@
 
 from io import BytesIO
 import ipaddress
+import re
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -81,6 +82,11 @@ def rss_photo(entry):
 
 def article_photo(entry, category, title, source, source_url):
     url = rss_photo(entry)
+    details = BeautifulSoup((entry.get("summary", "") or "") + " " + (entry.get("description", "") or ""), "html.parser").get_text(" ", strip=True)
+    if re.search(r"(?:источник\s+изображения|иллюстрац(?:ия|ии)|фото)\s*[:—-]\s*(?:ии|ai\b|gemini|нейросет|midjourney|dall[- ]?e)|изображени[ея]\s+сгенерирован", details, re.I):
+        url = ""
+    if source in {"iXBT", "Хабр", "3DNews", "ForkLog", "N+1"}:
+        url = ""
     if url:
         return {
             "image": url,
