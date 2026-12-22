@@ -223,12 +223,13 @@ jobs:
               date = html.escape(article["date"])
               card_class = "card lead" if index == 0 else "card"
               image = html.escape(article["image"], quote=True)
-              fallback_image = html.escape(fallback(article["cat"], article["title"])["image"], quote=True)
-              photo_label = '<span class="photo-label">Иллюстративное фото</span>' if article["image_kind"] == "illustration" else ""
+              fallback_image = html.escape(fallback(article["cat"], article["title"], article["link"])["image"], quote=True)
+              photo_label = '<span class="photo-label">Новостная карточка</span>' if article["image_kind"] == "card" else ""
               markup.append(
                   f'<article class="{card_class}" data-original="{original}" data-cat="{category}" '
-                  f'data-source="{source}" data-stamp="{article["stamp"]}" data-image="{image}">'
-                  f'<img class="static-photo" src="{image}" data-fallback="{fallback_image}" alt="Фото к новости" loading="lazy">{photo_label}'
+                  f'data-source="{source}" data-stamp="{article["stamp"]}" data-image="{image}" '
+                  f'data-card="{fallback_image}" data-image-kind="{article["image_kind"]}">'
+                  f'<img class="static-photo" src="{image}" data-fallback="{fallback_image}" alt="Визуал к новости" loading="lazy">{photo_label}'
                   f'<div class="content">'
                   f'<div class="meta"><span class="badge">{category}</span><time>{date}</time></div>'
                   f'<h3><a href="{link}">{title}</a></h3>'
@@ -264,10 +265,10 @@ jobs:
               cards = []
               for index, a in enumerate(items, 1):
                   image = html.escape(a["image"], quote=True)
-                  fallback_image = html.escape(fallback(a["cat"], a["title"])["image"], quote=True)
-                  photo_label = '<span class="photo-label">Иллюстративное фото</span>' if a["image_kind"] == "illustration" else ""
+                  fallback_image = html.escape(fallback(a["cat"], a["title"], a["link"])["image"], quote=True)
+                  photo_label = '<span class="photo-label">Новостная карточка</span>' if a["image_kind"] == "card" else ""
                   cards.append(
-                      '<article class="story"><img class="story-photo" src="'+image+'" data-fallback="'+fallback_image+'" alt="Фото к новости" loading="lazy">'+photo_label+'<div class="story-meta"><span class="story-no">'
+                      '<article class="story"><img class="story-photo" src="'+image+'" data-fallback="'+fallback_image+'" alt="Визуал к новости" loading="lazy">'+photo_label+'<div class="story-meta"><span class="story-no">'
                       +f'{index:02d}'+'</span><time>'+html.escape(a["date"])+'</time></div>'
                       '<h2><a href="'+html.escape(a["page"],quote=True)
                       +'">'

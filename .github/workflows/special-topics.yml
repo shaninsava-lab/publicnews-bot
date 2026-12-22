@@ -71,7 +71,7 @@ jobs:
                       if any(SequenceMatcher(None,title.lower(),x.lower()).ratio()>.82 for x in recent[-100:]):
                           continue
                       cat = "Москва" if source == "Москва 24" else ("Технологии" if source in ("3DNews", "iXBT", "N+1") else "Мир")
-                      photo = {"title":title,"cat":cat,**article_photo(e,cat,title,source,link)}
+                      photo = {"title":title,"cat":cat,"source":source,"link":link,**article_photo(e,cat,title,source,link)}
                       result.append((stamp,title,link,source,keys,photo))
               except Exception as e:
                   print(source,type(e).__name__)
@@ -89,7 +89,8 @@ jobs:
                   continue
               _,title,link,source,keys,photo = candidates[0]
               picture, photo_credit = telegram_photo(photo)
-              msg = f'<b>{label} | WORLD NEWS</b>\n\n<b>{html.escape(title[:350])}</b>\n\n🔗 <a href="{html.escape(link,quote=True)}">{html.escape(source)}</a>\n\n📷 {html.escape(photo_credit)}\n\n@publicnewsworl'
+              visual_mark = "📰" if photo_credit.startswith("Новостная карточка") else "📷"
+              msg = f'<b>{label} | WORLD NEWS</b>\n\n<b>{html.escape(title[:350])}</b>\n\n🔗 <a href="{html.escape(link,quote=True)}">{html.escape(source)}</a>\n\n{visual_mark} {html.escape(photo_credit)}\n\n@publicnewsworl'
               r = requests.post("https://api.telegram.org/bot"+os.environ["BOT_TOKEN"]+"/sendPhoto",data={"chat_id":"@publicnewsworl","caption":msg,"parse_mode":"HTML"},files={"photo":("news.jpg",picture,"image/jpeg")},timeout=30)
               if not r.ok:
                   print("Telegram status:",r.status_code)

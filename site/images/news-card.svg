@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img" aria-label="Новостная карточка WORLD NEWS: Новости России и мира">
+<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#102137"/><stop offset="1" stop-color="#20506a"/></linearGradient></defs>
+<rect width="1280" height="720" fill="url(#bg)"/>
+<path d="M0 0h1280v10H0z" fill="#e84855"/>
+<circle cx="1110" cy="360" r="350" fill="none" stroke="#ffffff" stroke-opacity=".09" stroke-width="2"/>
+<circle cx="1110" cy="360" r="260" fill="none" stroke="#ffffff" stroke-opacity=".09" stroke-width="2"/>
+<rect x="65" y="48" width="453" height="89" fill="#d82e46"/>
+<text x="87" y="109" class="brand">WORLD NEWS</text>
+<text x="72" y="204" class="category">НОВОСТИ</text>
+<rect x="0" y="612" width="1280" height="108" fill="#09192c"/>
+<rect x="0" y="612" width="1280" height="5" fill="#e84855"/>
+<text x="72" y="660" class="footer">WORLD NEWS</text>
+<text x="72" y="694" class="date">Обновляется круглосуточно</text>
+<text x="1010" y="670" class="mark">@publicnewsworl</text>
+<text x="72" y="275" class="headline">Новости России и мира</text>
+<style>.brand{fill:#fff;font:900 59px Arial,sans-serif;letter-spacing:-3px}.category{fill:#ffaab2;font:700 28px Arial,sans-serif;letter-spacing:3px}.headline{fill:#fff;font:700 49px Arial,sans-serif}.footer{fill:#fff;font:700 25px Arial,sans-serif}.date{fill:#b9cedc;font:20px Arial,sans-serif}.mark{fill:#b9cedc;font:18px Arial,sans-serif}</style>
+</svg>

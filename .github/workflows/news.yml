@@ -284,7 +284,7 @@ jobs:
           )
 
           picture, photo_credit = telegram_photo(item)
-          credit_line = "\n\n📷 " + html.escape(photo_credit)
+          credit_line = ("\n\n📰 " if photo_credit.startswith("Новостная карточка") else "\n\n📷 ") + html.escape(photo_credit)
           long_caption = len(caption + credit_line) >= 1000
           photo_caption = (caption if not long_caption else f"<b>{html.escape(title)}</b>\n\n🔗 <a href=\"{link}\">{html.escape(item['source'])}</a>") + credit_line
           try:

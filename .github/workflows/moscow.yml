@@ -348,7 +348,7 @@ jobs:
           )
 
           picture, photo_credit = telegram_photo(item)
-          photo_note = "\n\n📷 " + html.escape(photo_credit)
+          photo_note = ("\n\n📰 " if photo_credit.startswith("Новостная карточка") else "\n\n📷 ") + html.escape(photo_credit)
           full = heading+"\n\n"+html.escape(article)+"\n\n"+footer
           short = heading+"\n\n"+footer
 
@@ -362,7 +362,7 @@ jobs:
                   },
                   files={
                       "photo":(
-                          "moscow.jpg",
+                          "news.jpg",
                           picture,
                           "image/jpeg"
                       )

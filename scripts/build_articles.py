@@ -10,7 +10,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
-from news_photos import fallback, safe_photo_url
+from news_photos import fallback, safe_photo_url, write_card
 
 
 SITE = Path(__file__).resolve().parents[1] / "site"
@@ -93,19 +93,21 @@ def build_page(article, all_articles):
         body = paragraphs(description)
     else:
         body = '<p>Источник опубликовал сообщение без подробного описания. Дополнительные сведения можно прочитать в исходном материале.</p>'
-    default_photo = fallback(article["cat"], article["title"])
-    image = escaped(article.get("image") if safe_photo_url(article.get("image")) else default_photo["image"])
-    fallback_image = escaped(default_photo["image"])
-    kind = article.get("image_kind", "illustration")
-    photo_label = "Иллюстративное фото — не место события" if kind == "illustration" else "Фото из публикации источника"
-    credit_url = escaped(article.get("image_credit_url") or default_photo["image_credit_url"])
-    credit = escaped(article.get("image_credit") or default_photo["image_credit"])
+    card = fallback(article["cat"], article["title"], article["link"])
+    is_event = article.get("image_kind") == "event" and article.get("image_evidence") and safe_photo_url(article.get("image"))
+    image = escaped(article["image"] if is_event else card["image"])
+    social_image = image if is_event else BASE + "images/news-card.jpg"
+    fallback_image = escaped(card["image"])
+    if is_event:
+        credit_url = escaped(article.get("image_credit_url") or article["link"])
+        credit = escaped(article.get("image_credit") or article["source"])
+        caption = f'Фото с места события · <a href="{credit_url}" target="_blank" rel="noopener noreferrer">{credit}</a>'
+    else:
+        caption = "Новостная карточка WORLD NEWS · Фото с места события не подтверждено"
     visual = (
         f'<figure class="article-photo"><img src="{image}" data-fallback="{fallback_image}" '
-        f'data-fallback-credit="{escaped(default_photo["image_credit"])}" '
-        f'data-fallback-credit-url="{escaped(default_photo["image_credit_url"])}" '
-        f'alt="Фото к материалу: {title}" fetchpriority="high">'
-        f'<figcaption>{photo_label} · <a href="{credit_url}" target="_blank" rel="noopener noreferrer">{credit}</a></figcaption></figure>'
+        f'alt="{"Фото с места события" if is_event else "Новостная карточка"}: {title}" fetchpriority="high">'
+        f'<figcaption>{caption}</figcaption></figure>'
     )
     related = related_stories(article, all_articles)
     return f'''<!doctype html>
@@ -124,7 +126,7 @@ def build_page(article, all_articles):
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{meta_description}">
 <meta property="og:url" content="{page_url}">
-<meta property="og:image" content="{image}">
+<meta property="og:image" content="{social_image}">
 </head>
 <body>
 <header><div class="wrap top"><a class="brand" href="../">WORLD <span>NEWS.</span></a><a class="back" href="../">← К ленте</a></div></header>
@@ -168,6 +170,11 @@ def main():
             continue
         if not all(key in item for key in ("title", "cat", "source", "date", "stamp", "desc")):
             continue
+        card = fallback(item["cat"], item["title"], item["link"])
+        item["card"] = card["card"]
+        if item.get("image_kind") != "event" or not item.get("image_evidence") or not safe_photo_url(item.get("image")):
+            item.update(card)
+            item.pop("image_evidence", None)
         articles.append(item)
         seen.add(item["link"])
         if len(articles) >= ARCHIVE_LIMIT:
@@ -177,7 +184,11 @@ def main():
 
     output = SITE / "articles"
     output.mkdir(exist_ok=True)
+    cards = SITE / "cards"
+    cards.mkdir(exist_ok=True)
     for old in output.glob("*.html"):
+        old.unlink()
+    for old in cards.glob("*.svg"):
         old.unlink()
     for article in articles:
         source_url = article.get("link", "")
@@ -187,6 +198,7 @@ def main():
         if article.get("page") != article_url(source_url):
             raise ValueError("Article URL does not match the source")
         filename = article["page"].rsplit("/", 1)[-1]
+        write_card(article, cards)
         (output / filename).write_text(build_page(article, current), encoding="utf-8")
 
     (SITE / "archive.json").write_text(json.dumps(articles, ensure_ascii=False), encoding="utf-8")
