@@ -5,6 +5,8 @@ on:
     branches: ["main"]
     paths:
       - "site/**"
+      - "scripts/build_articles.py"
+      - "scripts/indexnow.py"
       - ".github/workflows/website-news.yml"
   schedule:
     - cron: '7,22,37,52 * * * *'
@@ -34,7 +36,7 @@ jobs:
       - name: Collect news
         run: |
           python - <<'PY'
-          import json, time, calendar, re, html
+          import json, time, calendar, re, html, hashlib
           from email.utils import formatdate
           from xml.etree import ElementTree as ET
           import requests, feedparser
@@ -103,11 +105,15 @@ jobs:
                       if not 0 <= time.time()-stamp < 172800:
                           continue
                       desc = clean(item.get("summary") or item.get("description"))
+                      content = item.get("content") or []
+                      extended = clean(content[0].get("value")) if content else ""
+                      if len(extended.split()) > len(desc.split()) + 15:
+                          desc = extended
                       if desc.startswith(title):
                           desc = desc[len(title):].strip(" .:-")
                       words = desc.split()
-                      desc = " ".join(words[:80])
-                      if len(words)>80:
+                      desc = " ".join(words[:180])
+                      if len(words)>180:
                           desc += "…"
                       result.append({
                           "title":title,
@@ -162,7 +168,7 @@ jobs:
                       desc=clean(tag.get("content")) if tag else ""
                       if len(desc.split())>=8 and desc!=article["title"]:
                           words=desc.split()
-                          article["desc"]=" ".join(words[:80])+("…" if len(words)>80 else "")
+                          article["desc"]=" ".join(words[:180])+("…" if len(words)>180 else "")
                           break
               except Exception:
                   pass
@@ -170,6 +176,12 @@ jobs:
 
           with ThreadPoolExecutor(max_workers=8) as pool:
               result=list(pool.map(page_description, result[:250]))
+
+          base = "https://shaninsava-lab.github.io/publicnews-bot/"
+          for article in result:
+              article["page"] = base + "articles/" + hashlib.sha256(article["link"].encode()).hexdigest()[:20] + ".html"
+              words = article["desc"].split()
+              article["preview"] = " ".join(words[:80]) + ("…" if len(words)>80 else "")
 
           Path("site/news.json").write_text(
               json.dumps(result[:250],ensure_ascii=False),
@@ -188,8 +200,8 @@ jobs:
           for article in result[:50]:
               entry = ET.SubElement(channel, "item")
               for tag, value in (
-                  ("title", article["title"]), ("link", article["link"]),
-                  ("description", article["desc"]), ("category", article["cat"]),
+                  ("title", article["title"]), ("link", article["page"]),
+                  ("description", article["preview"]), ("category", article["cat"]),
                   ("pubDate", formatdate(article["stamp"], usegmt=True)),
               ):
                   ET.SubElement(entry, tag).text = value
@@ -200,17 +212,18 @@ jobs:
           markup = []
           for index, article in enumerate(result[:12]):
               title = html.escape(article["title"])
-              link = html.escape(article["link"], quote=True)
+              link = html.escape(article["page"], quote=True)
+              original = html.escape(article["link"], quote=True)
               category = html.escape(article["cat"], quote=True)
               source = html.escape(article["source"], quote=True)
-              description = html.escape(article["desc"])
+              description = html.escape(article["preview"])
               date = html.escape(article["date"])
               card_class = "card lead" if index == 0 else "card"
               markup.append(
-                  f'<article class="{card_class}" data-cat="{category}" '
+                  f'<article class="{card_class}" data-original="{original}" data-cat="{category}" '
                   f'data-source="{source}" data-stamp="{article["stamp"]}"><div class="content">'
                   f'<div class="meta"><span class="badge">{category}</span><time>{date}</time></div>'
-                  f'<h3><a href="{link}" target="_blank" rel="noopener noreferrer">{title}</a></h3>'
+                  f'<h3><a href="{link}">{title}</a></h3>'
                   f'<p>{description}</p><div class="muted card-foot">Источник: {source}</div>'
                   f'</div></article>'
               )
@@ -228,7 +241,6 @@ jobs:
               "Технологии":"technology", "Спорт":"sport", "Наука":"science",
               "Происшествия":"incidents", "ШоуБизнес":"showbiz", "Игры":"games"
           }
-          base = "https://shaninsava-lab.github.io/publicnews-bot/"
           topic_dir = Path("site/topics")
           topic_dir.mkdir(exist_ok=True)
           topic_links = []
@@ -246,10 +258,10 @@ jobs:
                   cards.append(
                       '<article class="story"><div class="story-meta"><span class="story-no">'
                       +f'{index:02d}'+'</span><time>'+html.escape(a["date"])+'</time></div>'
-                      '<h2><a href="'+html.escape(a["link"],quote=True)
-                      +'" target="_blank" rel="noopener noreferrer">'
+                      '<h2><a href="'+html.escape(a["page"],quote=True)
+                      +'">'
                       +html.escape(a["title"][:250])+'</a></h2><p>'
-                      +html.escape(a["desc"])+'</p><small>Источник: '
+                      +html.escape(a["preview"])+'</p><small>Источник: '
                       +html.escape(a["source"])+"</small></article>"
                   )
               document = (
@@ -264,7 +276,7 @@ jobs:
                   '<header><div class="wrap top"><a class="brand" href="../">WORLD <span>NEWS.</span></a>'
                   '<a class="back" href="../">← Все новости</a></div></header>'
                   '<main class="wrap"><div class="kicker">Рубрика / WORLD NEWS</div><h1>'+title+'</h1>'
-                  '<p class="intro">Свежие сообщения по теме. Откройте источник, чтобы прочитать материал полностью.</p>'
+                  '<p class="intro">Свежие сообщения по теме. Откройте новость, чтобы прочитать доступные подробности и перейти к первоисточнику.</p>'
                   '<div class="stories">'+''.join(cards)+'</div></main>'
                   '<footer><div class="wrap">WORLD NEWS · <a href="../">Вернуться ко всем новостям</a></div></footer>'
                   '</body></html>'
@@ -279,12 +291,15 @@ jobs:
           Path("site/sitemap.xml").write_text(
               '<?xml version="1.0" encoding="UTF-8"?>\n'
               '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-              +''.join(f'  <url><loc>{url}</loc>'+(f'<lastmod>{updated}</lastmod>' if changes_with_news else '')+'</url>\n' for url, changes_with_news in sitemap_urls)
+              +''.join(f'  <url><loc>{url}</loc>'+(f'<lastmod>{updated if changes_with_news is True else changes_with_news}</lastmod>' if changes_with_news else '')+'</url>\n' for url, changes_with_news in sitemap_urls)
               +'</urlset>\n',
               encoding="utf-8",
           )
           print("Website news:",len(result[:250]))
           PY
+
+      - name: Build individual news pages
+        run: python scripts/build_articles.py
 
       - name: Find changed pages
         env:

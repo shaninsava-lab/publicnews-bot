@@ -3,6 +3,7 @@
 import json
 import os
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -35,19 +36,28 @@ def key_and_location():
 
 
 def prepare():
-    changed = []
-    for url in sitemap_urls():
+    urls = sitemap_urls()
+    new_articles = set(json.loads((SITE / "new_articles.json").read_text(encoding="utf-8")))
+    if any(url not in urls or not url.startswith(BASE + "articles/") for url in new_articles):
+        raise ValueError("New article list contains an unexpected URL")
+    for url in urls:
+        relative = url[len(BASE):]
+        if not (SITE / (relative or "index.html")).is_file():
+            raise FileNotFoundError(relative)
+
+    def differs(url):
         relative = url[len(BASE):]
         local = SITE / (relative or "index.html")
-        if not local.is_file():
-            raise FileNotFoundError(local)
         try:
-            with urlopen(Request(url, headers={"User-Agent": "WORLD NEWS IndexNow/1.0"}), timeout=8) as response:
+            with urlopen(Request(url, headers={"User-Agent": "WORLD NEWS IndexNow/1.0"}), timeout=6) as response:
                 previous = response.read()
         except (HTTPError, URLError, TimeoutError):
             previous = None
-        if previous != local.read_bytes():
-            changed.append(url)
+        return url if previous != local.read_bytes() else None
+
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        changed = [url for url in pool.map(differs, (url for url in urls if "/articles/" not in url)) if url]
+    changed.extend(url for url in urls if url in new_articles)
     CHANGED.write_text(json.dumps(changed, ensure_ascii=False), encoding="utf-8")
     print(f"IndexNow: {len(changed)} changed page(s)")
 

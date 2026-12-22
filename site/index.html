@@ -43,7 +43,7 @@
 </main>
 <div class="update-banner" id="update-banner" hidden><span id="update-text" aria-live="polite"></span><button id="apply-update" type="button">Показать</button><button class="dismiss-update" id="dismiss-update" type="button" aria-label="Скрыть уведомление">✕</button></div>
 <footer>
-<div class="wrap footer-top"><div><div class="footer-brand">WORLD <span>NEWS.</span></div><p>Новости России и мира в течение дня. Каждый заголовок ведёт к исходному материалу.</p><div class="footer-links"><a href="./about.html">О WORLD NEWS</a><a href="./sitemap.xml">Карта сайта</a><a href="https://t.me/publicnewsworl">Telegram ↗</a><a href="./feed.xml">RSS-лента ↗</a></div></div><div><div class="eyebrow">Разделы</div><div class="topic-links"><!-- topic-links:start --><!-- topic-links:end --></div></div></div>
+<div class="wrap footer-top"><div><div class="footer-brand">WORLD <span>NEWS.</span></div><p>Откройте новость на WORLD NEWS, чтобы прочитать доступные подробности. Ссылка на первоисточник есть в каждом материале.</p><div class="footer-links"><a href="./about.html">О WORLD NEWS</a><a href="./sitemap.xml">Карта сайта</a><a href="https://t.me/publicnewsworl">Telegram ↗</a><a href="./feed.xml">RSS-лента ↗</a></div></div><div><div class="eyebrow">Разделы</div><div class="topic-links"><!-- topic-links:start --><!-- topic-links:end --></div></div></div>
 <div class="wrap footer-bottom">© <span id="year"></span> WORLD NEWS · Время публикации — МСК</div>
 </footer>
 <script>
@@ -78,7 +78,7 @@ let updatedText=sectionNote.textContent;
 const fallback=Array.from(news.querySelectorAll("article.card")).map(card=>{
 const meta=card.querySelector(".muted")?.textContent||"";
 const link=card.querySelector("h3 a");
-return {title:link?.textContent||"",link:link?.href||"",cat:card.dataset.cat||meta.split(" · ")[0]||"Мир",source:card.dataset.source||meta.split(" · ")[1]||"",desc:card.querySelector("p")?.textContent||"",date:card.querySelector("time")?.textContent||"",stamp:Number(card.dataset.stamp)||0};
+return {title:link?.textContent||"",link:card.dataset.original||link?.href||"",page:link?.href||"",cat:card.dataset.cat||meta.split(" · ")[0]||"Мир",source:card.dataset.source||meta.split(" · ")[1]||"",desc:card.querySelector("p")?.textContent||"",date:card.querySelector("time")?.textContent||"",stamp:Number(card.dataset.stamp)||0};
 }).filter(a=>a.title);
 let articles=fallback;
 let saved=[];
@@ -101,6 +101,7 @@ const u=new URL(value);
 return ["http:","https:"].includes(u.protocol)?u.href:null;
 }catch{return null}
 }
+function articleURL(a){return safeURL(a.page)||safeURL(a.link)}
 categories.forEach(cat=>{
 const b=el("button",cat);
 if(cat==="Сохранённое"){savedNav=b;b.textContent=`Сохранённое (${saved.length})`}
@@ -127,9 +128,10 @@ document.getElementById("edition-date").textContent=new Date().toLocaleDateStrin
 flashItems.replaceChildren();
 articles.slice(0,4).forEach((a,index)=>{
 const item=el("a",a.title,"flash-item");
-const url=safeURL(a.link);
+const url=articleURL(a);
 if(!url)return;
-item.href=url;item.target="_blank";item.rel="noopener noreferrer";
+item.href=url;
+if(!a.page){item.target="_blank";item.rel="noopener noreferrer"}
 item.prepend(el("span",String(index+1).padStart(2,"0"),"flash-number"));
 flashItems.append(item);
 });
@@ -165,7 +167,7 @@ button.dataset.title=a.title;
 syncSaveButton(button);
 button.addEventListener("click",()=>{
 const exists=saved.some(item=>item.link===a.link);
-saved=exists?saved.filter(item=>item.link!==a.link):[{title:a.title,link:a.link,cat:a.cat,source:a.source,desc:a.desc,date:a.date,stamp:a.stamp},...saved].slice(0,100);
+saved=exists?saved.filter(item=>item.link!==a.link):[{title:a.title,link:a.link,page:a.page,cat:a.cat,source:a.source,desc:a.desc,preview:a.preview,date:a.date,stamp:a.stamp},...saved].slice(0,100);
 try{localStorage.setItem("worldnews-saved-v1",JSON.stringify(saved))}catch{}
 savedNav.textContent=`Сохранённое (${saved.length})`;
 if(selected==="Сохранённое")render();
@@ -175,12 +177,11 @@ return button;
 }
 function headline(tag,a){
 const heading=el(tag);
-const url=safeURL(a.link);
+const url=articleURL(a);
 if(url){
 const link=el("a",a.title);
 link.href=url;
-link.target="_blank";
-link.rel="noopener noreferrer";
+if(!a.page){link.target="_blank";link.rel="noopener noreferrer"}
 heading.append(link);
 }else heading.textContent=a.title;
 return heading;
@@ -197,7 +198,7 @@ main.append(el("div","01 / Последнее сообщение","feature-kicke
 const copy=el("div","","feature-copy");
 copy.append(el("span",lead.cat||"Новости","feature-category"));
 copy.append(headline("h2",lead));
-if(lead.desc)copy.append(el("p",lead.desc));
+if(lead.preview||lead.desc)copy.append(el("p",lead.preview||lead.desc));
 const foot=el("div","","feature-foot");
 foot.append(el("span",[lead.source,lead.date].filter(Boolean).join(" · ")));
 const leadSave=saveButton(lead);
@@ -255,9 +256,12 @@ meta.append(el("span",a.cat||"Новости","badge"));
 if(a.date)meta.append(el("time",a.date));
 content.append(meta);
 content.append(headline("h3",a));
-if(a.desc)content.append(el("p",a.desc));
+if(a.preview||a.desc)content.append(el("p",a.preview||a.desc));
 const foot=el("div","","card-foot card-actions");
-foot.append(el("span",a.source?"Источник: "+a.source:"","muted"));
+const read=el("a","Читать новость →","read-link");
+read.href=articleURL(a)||"#";
+if(!a.page){read.target="_blank";read.rel="noopener noreferrer"}
+foot.append(read);
 const button=saveButton(a);
 if(button)foot.append(button);
 content.append(foot);

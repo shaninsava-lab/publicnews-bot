@@ -201,6 +201,8 @@ body.dark .news-flash{background:#17263a;color:#f6f4ee;border-color:#344353}
 .badge{color:var(--accent)}
 .meta{font-size:11px}
 .card-foot{font-size:11px}
+.read-link{font-size:12px;font-weight:900;text-decoration:none;white-space:nowrap;color:var(--accent)}
+.read-link:hover{text-decoration:underline}
 .save-btn{border-radius:2px}
 .more-wrap button{background:var(--panel);border-color:var(--text)}
 footer{background:#101d2d;color:#f5f3ed;border-color:#344353}
