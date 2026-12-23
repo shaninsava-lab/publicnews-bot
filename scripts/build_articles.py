@@ -98,6 +98,22 @@ def build_page(article, all_articles):
     image = escaped(article["image"] if is_event else card["image"])
     social_image = image if is_event else BASE + "images/news-card.jpg"
     fallback_image = escaped(card["image"])
+    published = datetime.fromtimestamp(int(article["stamp"]), ZoneInfo("Europe/Moscow")).isoformat()
+    structured = {
+        "@context": "https://schema.org",
+        "@type": "NewsArticle",
+        "mainEntityOfPage": {"@type": "WebPage", "@id": article["page"]},
+        "headline": article["title"],
+        "description": (description or article["title"])[:500],
+        "datePublished": published,
+        "inLanguage": "ru",
+        "articleSection": article["cat"],
+        "publisher": {"@type": "Organization", "name": "WORLD NEWS", "url": BASE},
+        "isBasedOn": article["link"],
+    }
+    if is_event:
+        structured["image"] = article["image"]
+    structured_json = json.dumps(structured, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
     if is_event:
         credit_url = escaped(article.get("image_credit_url") or article["link"])
         credit = escaped(article.get("image_credit") or article["source"])
@@ -127,6 +143,8 @@ def build_page(article, all_articles):
 <meta property="og:description" content="{meta_description}">
 <meta property="og:url" content="{page_url}">
 <meta property="og:image" content="{social_image}">
+<meta property="article:published_time" content="{escaped(published)}">
+<script type="application/ld+json">{structured_json}</script>
 </head>
 <body>
 <header><div class="wrap top"><a class="brand" href="../">WORLD <span>NEWS.</span></a><a class="back" href="../">← К ленте</a></div></header>
@@ -136,7 +154,7 @@ def build_page(article, all_articles):
     <div class="article-main">
       <div class="kicker">WORLD NEWS / {category}</div>
       <h1>{title}</h1>
-      <div class="article-meta"><span>{source}</span><time>{date}</time></div>
+      <div class="article-meta"><span>{source}</span><time datetime="{escaped(published)}">{date}</time></div>
       {visual}
       <div class="article-body"><h2>Что известно</h2>{body}</div>
       <div class="source-box"><span>Первоисточник</span><p>Материал подготовлен по сообщению «{source}». Доступные подробности и обновления опубликованы у источника.</p><a href="{source_url}" target="_blank" rel="noopener noreferrer">Читать оригинал ↗</a></div>
