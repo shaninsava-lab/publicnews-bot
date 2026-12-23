@@ -307,6 +307,12 @@ jobs:
               +'</urlset>\n',
               encoding="utf-8",
           )
+          recent_map = ET.Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
+          for url in [base] + [article["page"] for article in result[:250]]:
+              ET.SubElement(ET.SubElement(recent_map, "url"), "loc").text = url
+          Path("site/sitemap-recent.xml").write_bytes(
+              ET.tostring(recent_map, encoding="utf-8", xml_declaration=True)
+          )
           print("Website news:",len(result[:250]))
           PY
 
