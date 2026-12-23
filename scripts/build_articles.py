@@ -7,7 +7,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 from urllib.error import HTTPError
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 from news_photos import fallback, safe_photo_url, write_card
@@ -114,6 +114,7 @@ def build_page(article, all_articles):
     if is_event:
         structured["image"] = article["image"]
     structured_json = json.dumps(structured, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    share_url = "https://t.me/share/url?url=" + quote(article["page"], safe="") + "&text=" + quote(article["title"], safe="")
     if is_event:
         credit_url = escaped(article.get("image_credit_url") or article["link"])
         credit = escaped(article.get("image_credit") or article["source"])
@@ -136,7 +137,7 @@ def build_page(article, all_articles):
 <meta name="description" content="{meta_description}">
 <link rel="canonical" href="{page_url}">
 <link rel="icon" type="image/svg+xml" href="../favicon.svg">
-<link rel="stylesheet" href="../article.css">
+<link rel="stylesheet" href="../article.css?v=20261223-share">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="WORLD NEWS">
 <meta property="og:title" content="{title}">
@@ -157,6 +158,7 @@ def build_page(article, all_articles):
       <div class="article-meta"><span>{source}</span><time datetime="{escaped(published)}">{date}</time></div>
       {visual}
       <div class="article-body"><h2>Что известно</h2>{body}</div>
+      <div class="article-actions" aria-label="Поделиться новостью"><span>Поделиться новостью</span><a href="{escaped(share_url)}" target="_blank" rel="noopener noreferrer">Отправить в Telegram ↗</a><button type="button" id="copy-article-link" aria-live="polite">Скопировать ссылку</button></div>
       <div class="source-box"><span>Первоисточник</span><p>Материал подготовлен по сообщению «{source}». Доступные подробности и обновления опубликованы у источника.</p><a href="{source_url}" target="_blank" rel="noopener noreferrer">Читать оригинал ↗</a></div>
     </div>
     <aside class="article-aside"><div class="aside-heading">Ещё по теме</div>{related}</aside>
@@ -165,6 +167,7 @@ def build_page(article, all_articles):
 </main>
 <footer><div class="wrap">© WORLD NEWS · Время публикации — МСК · <a href="../about.html">О проекте</a></div></footer>
 <script src="../photo-fallback.js" defer></script>
+<script>document.getElementById("copy-article-link").addEventListener("click",async function(){{try{{await navigator.clipboard.writeText(document.querySelector('link[rel="canonical"]').href);this.textContent="Ссылка скопирована"}}catch{{this.textContent="Скопируйте адрес из строки браузера"}}}});</script>
 </body>
 </html>
 '''
